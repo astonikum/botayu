@@ -1,0 +1,12 @@
+node_modules/
+*.apk
+.DS_Store
+
+/builds/
+
+*.jks
+*.keystore
+*.p12
+*.pass
+.env
+.env.*

@@ -1,0 +1,15 @@
+{
+  "name": "botayu",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node test.cjs",
+    "android": "tauri android build --target aarch64 --debug --apk",
+    "dev": "tauri dev",
+    "tauri": "tauri"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "playwright": "^1.66.0"
+  }
+}

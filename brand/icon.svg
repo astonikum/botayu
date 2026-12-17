@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 200 200">
+ <defs>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffeb99"/><stop offset="1" stop-color="#ffcc58"/></linearGradient>
+ </defs>
+ <rect x="10" y="10" width="180" height="180" rx="43" fill="url(#sun)"/>
+ <g stroke="#242324" stroke-linecap="round" stroke-linejoin="round" stroke-width="5">
+  <g transform="rotate(-16 84 106)">
+   <rect x="44" y="57" width="82" height="103" rx="15" fill="#242324"/>
+   <rect x="44" y="52" width="82" height="103" rx="15" fill="#ae9bff"/>
+   <path d="M58 70h22m-22 11h12"/>
+  </g>
+  <g transform="rotate(12 117 98)">
+   <rect x="73" y="48" width="88" height="109" rx="16" fill="#242324"/>
+   <rect x="73" y="43" width="88" height="109" rx="16" fill="#fffdf5"/>
+   <path d="M102 84v10m30-10v10" stroke-width="8"/>
+   <path d="M103 108q14 20 28 0" fill="none" stroke-width="6"/>
+   <path d="M88 103h6m46 0h6" stroke="#ff906f" stroke-width="7"/>
+  </g>
+  <path d="M51 33q2 15 16 17-14 3-16 17-3-14-17-17 14-2 17-17Z" fill="#fffefa" stroke-width="3.6"/>
+  <path d="M154 124q2 13 14 15-12 2-14 15-2-13-15-15 13-2 15-15Z" fill="#ff9564" stroke-width="3.6"/>
+ </g>
+</svg>

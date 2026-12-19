@@ -167,6 +167,7 @@ function next(){
  }else current=newQuestion(n)
  const stat=progress().stats[current.n]??={total:0,right:0}
  stat.opened=(stat.opened||0)+1
+ queueStat("opened",current.n)
  save()
  renderExercise()
 }
@@ -220,7 +221,7 @@ function recordResult(ok,fromChat=false){
   const record=progress(),s=record.stats[q.n]??={total:0,right:0}
   s.recent=[...(s.recent||[]),Number(ok)].slice(-5)
   s.total++;s.last=Date.now()
-  if(ok){s.right++;correctCount++;streak++;record.best=Math.max(record.best||0,streak)}else streak=0
+  if(ok){s.right++;correctCount++;streak++;if(streak>(record.best||0)){record.best=streak;queueStat('best',q.n,{value:streak})}}else streak=0
   track(q,ok)
   if(!ok&&!single){
    if(!plan&&!race)review.push({q,due:solved+3})
@@ -231,7 +232,7 @@ function recordResult(ok,fromChat=false){
   }else if(ok&&q.word&&ui.weak?.[q.word])ui.weak[q.word]--
   save()
  }
- if(ok){const s=progress().stats[q.n];s.finished=(s.finished||0)+1;save();solved++;return next()}
+ if(ok){const s=progress().stats[q.n];s.finished=(s.finished||0)+1;queueStat('finished',q.n);save();solved++;return next()}
  missed=true
  document.querySelector('.score').innerHTML='✓ '+(solved-skipped)+' '+icon('fire')+'0'
  if(fromChat)return
@@ -245,4 +246,4 @@ function redo(){
 }
 dialog.oncancel=e=>{if(dialog.querySelector('[onclick="redo()"]')){e.preventDefault();redo()}}
 apply();home()
-if(session){syncResults();window.addEventListener('online',syncResults)}
+if(session)startSync()

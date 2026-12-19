@@ -48,56 +48,95 @@ async function request(path,data,auth=session){
  if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||(res.status===429?'Слишком часто. Попробуйте позже.':'')||'Ошибка сервера')
  return res.json()
 }
+const dayKey=date=>date.toLocaleDateString('sv-SE',session?{timeZone:'Europe/Moscow'}:undefined)
 function track(q,ok){
- const day=new Date().toLocaleDateString('sv-SE')
- ui.days??={}
- const log=ui.days[day]??=[0,0]
+ const log=(ui.days??={})[dayKey(new Date())]??=[0,0]
  log[0]++;if(ok)log[1]++
- if(session){
-  ui.pending??=[]
-  ui.pending.push({event:crypto.randomUUID(),subject,topic:q.n,ok})
-  syncResults()
- }
+ const word=subject==='ru'&&mode==='easy'&&/^[а-яё-]{1,80}$/i.test(q.word||'')?q.word:''
+ queueStat('answer',q.n,{ok,word})
 }
-let syncing=false
+let syncing=false,syncTimer
+function queueStat(kind,topic,extra={}){
+ if(!session)return
+ const event=crypto.randomUUID()
+ const row={event,kind,subject,topic,stamp:Math.floor(Date.now()/1000),...extra}
+ localStorage.setItem(storageKey+':event:'+event,JSON.stringify(row))
+ clearTimeout(syncTimer)
+ syncTimer=setTimeout(syncResults,400)
+}
+function pendingEvents(){
+ return Object.keys(localStorage).filter(k=>k.startsWith(storageKey+':event:')).slice(0,6)
+}
 async function syncResults(){
  if(syncing||!session)return
  syncing=true
+ const message=text=>{const el=document.querySelector('#sync');if(el)el.textContent=text}
+ message('Синхронизация…')
  try{
-  while(ui.pending?.length){
-   const profile=await request('result',{...ui.pending[0],user:session.id})
-   if(profile.id!==session.id)break
-   ui.pending.shift()
+  do{
+   const keys=pendingEvents()
+   const events=keys.map(k=>JSON.parse(localStorage.getItem(k))).filter(Boolean)
+   const profile=await request('sync',{user:session.id,events})
+   if(profile.id!==session.id||!profile.subjects)throw Error('Проверьте вход в аккаунт.')
+   for(const k of keys)localStorage.removeItem(k)
+   if(pendingEvents().length){
+    await new Promise(resolve=>setTimeout(resolve,250))
+    continue
+   }
+   for(const [id,record] of Object.entries(profile.subjects)){
+    if(!Object.hasOwn(subjects,id))continue
+    Object.assign(id==='ru'?ui:(ui[id]??={}),record)
+   }
+   ui.days=profile.days;ui.weak=profile.weak
    save()
+   if(document.querySelector('#charts'))charts()
+   message('Синхронизировано')
+   break
+  }while(true)
+ }catch(err){
+  message(navigator.onLine?'Не удалось синхронизировать. '+err.message:'Офлайн. Результаты отправятся при подключении.')
+ }finally{syncing=false}
+}
+function startSync(){
+ // Old clients kept unsent answers and personal records in the device cache.
+ for(const row of ui.pending||[])localStorage.setItem(storageKey+':event:'+row.event,JSON.stringify(row))
+ delete ui.pending
+ if(!ui.recordsSynced){
+  for(const id of Object.keys(subjects)){
+   const record=id==='ru'?ui:ui[id]
+   for(const kind of ['best','speed','blitz']){
+    if(record?.[kind])queueStat(kind,1,{subject:id,value:record[kind]})
+   }
   }
- }catch{}finally{syncing=false}
+  ui.recordsSynced=true
+ }
+ save()
+ syncResults()
+ window.addEventListener('online',syncResults)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncResults()})
+ setInterval(()=>{if(!document.hidden&&navigator.onLine)syncResults()},60000)
 }
 function account(){
  page('Аккаунт',`<section class="between"><div><h2>${session?escapeText(session.nick):'Гость'}</h2><small>${session?'С '+new Date(session.joined*1000).toLocaleDateString('ru'):'Статистика на этом устройстве'}</small></div>
  <button onclick="${session?'logout()':'login(false)'}">${session?'Выйти':'Войти'}</button></section>
  <button class="row" onclick="rememberScreen();leaders()">${icon('Статистика')} Рейтинг за 7 дней ${icon('arrow')}</button>
- <div id="charts"></div><div id="sync"></div>`)
+ <small id="sync" role="status"></small><div id="charts"></div>`)
  charts()
- if(session)request('me').then(data=>{
-  if(!document.querySelector('#sync'))return
-  if(data.id!==session.id)throw Error()
-  document.querySelector('#sync').innerHTML='<h2>На всех устройствах</h2>'+groupsSummary(data.stats)
- }).catch(()=>{const el=document.querySelector('#sync');if(el)el.textContent='Не удалось синхронизировать. Проверьте сеть и вход.'})
-}
-function groupsSummary(rows){
- return Object.keys(subjects).map(id=>{
-  const list=rows.filter(r=>r[0]===id)
-  const total=sum(list.map(r=>r[2])),ok=sum(list.map(r=>r[3]))
-  return total?`<div class="row">${subjects[id]} <b>${ok} / ${total}</b></div>`:''
- }).join('')||'<p>Пока нет ответов.</p>'
+ if(session)syncResults()
 }
 function charts(){
+ const overview=Object.entries(subjects).map(([id,name])=>{
+  const rows=Object.values((id==='ru'?ui:ui[id])?.stats||{})
+  const n=sum(rows.map(s=>s.total))
+  return n?`<div class="row"><label>${regional[id]?'Олимпиады / ':''}${name}</label><b>${sum(rows.map(s=>s.right))} / ${n}</b></div>`:''
+ }).join('')
  const stats=Object.entries(progress().stats),total=sum(stats.map(([,s])=>s.total)),ok=sum(stats.map(([,s])=>s.right)),pct=total?Math.round(100*ok/total):0
- const week=range(7).map(i=>{const d=new Date();d.setDate(d.getDate()-6+i);return [d.toLocaleDateString('ru',{weekday:'short'}),...(ui.days?.[d.toLocaleDateString('sv-SE')]||[0,0])]})
+ const week=range(7).map(i=>{const d=new Date(Date.now()-(6-i)*86400000);return [d.toLocaleDateString('ru',{weekday:'short',timeZone:session?'Europe/Moscow':undefined}),...(ui.days?.[dayKey(d)]||[0,0])]})
  const peak=Math.max(1,...week.map(d=>d[1]))
  document.querySelector('#charts').innerHTML=`<h2>${subjects[subject]}</h2><section class="panel between"><div class="ring" style="--pct:${pct}%"><b>${pct}%</b></div><div><b>${ok} из ${total} верно</b><p>Лучшая серия / ${progress().best||0}</p><small>С первой попытки</small></div></section>
  <h2>Все предметы / неделя</h2><section class="panel"><div class="bars">${week.map(([d,t,r])=>`<div><small>${t}</small><div style="height:${80*t/peak}px"><i style="height:${t?r*100/t:0}%"></i></div>${d}</div>`).join('')}</div><small>Зелёный — верно / персиковый — ошибки</small></section>
- ${stats.map(([n,s])=>`<div class="row"><label>${titleOf(n)}<progress value="${s.right}" max="${s.total}"></progress></label>${s.right}/${s.total}</div>`).join('')}`
+ ${stats.filter(([,s])=>s.total).map(([n,s])=>`<div class="row"><label>${titleOf(n)}<progress value="${s.right}" max="${s.total}"></progress></label>${s.right}/${s.total}</div>`).join('')}
+ ${overview?'<h2>По предметам</h2>'+overview:''}`
 }
 function login(register){
  dialog.innerHTML=`<h2>${register?'Регистрация':'Вход'}</h2><form>
@@ -584,6 +623,6 @@ function finishRace(){
  const blitz=kind==='blitz',value=blitz?correctCount:Math.ceil((performance.now()-start)/100)/10
  const stats=progress()
  const record=value>0&&(!stats[kind]||(blitz?value>stats[kind]:value<stats[kind]))
- if(record){stats[kind]=value;save()}
+ if(record){stats[kind]=value;queueStat(kind,1,{value});save()}
  page(blitz?'Блиц':'Спидран','<h1>'+value+(blitz?' верно за минуту':' с')+'</h1><p>'+(record?'Новый личный рекорд! ':'')+'С первой попытки '+correctCount+' из '+(solved+Number(missed))+'</p><button class="primary" onclick="beginRace(\''+kind+'\')">Ещё раз</button><button class="row" onclick="home()">К темам</button>')
 }

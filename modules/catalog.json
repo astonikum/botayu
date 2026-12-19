@@ -1,0 +1,13 @@
+[
+ {"id":"ru","group":"ЕГЭ","name":"Русский язык","files":["bank","keys","lessons","russian"]},
+ {"id":"math","group":"ЕГЭ","name":"Профильная математика","files":["math"]},
+ {"id":"it","group":"ЕГЭ","name":"Информатика","files":["editor","it"]},
+ {"id":"physics","group":"ЕГЭ","name":"Физика","files":["physics"]},
+ {"id":"olmath","group":"Олимпиады","name":"Математика","regional":true,"files":["olmath"]},
+ {"id":"olphys","group":"Олимпиады","name":"Физика","regional":true,"files":["olphys"]},
+ {"id":"olcode","group":"Олимпиады","name":"Программирование","regional":true,"files":["editor","olcode"]},
+ {"id":"robot","group":"Олимпиады","name":"Робототехника","regional":true,"files":["robot"]},
+ {"id":"coding","group":"Тренировки","name":"Основы программирования","files":["editor","coding"]},
+ {"id":"excel","group":"Тренировки","name":"Excel","files":["excel"]},
+ {"id":"problems","group":"Тренировки","name":"Архив задач","files":["editor","problems","workshop"]}
+]

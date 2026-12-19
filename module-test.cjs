@@ -1,0 +1,47 @@
+const assert=require('node:assert/strict')
+const {webkit}=require('playwright')
+const fs=require('node:fs')
+const origin='https://31.76.27.247/'
+async function local(page){
+ const requests=[]
+ await page.route('https://**/*',route=>{
+  const path=new URL(route.request().url()).pathname.slice(1).replace('modules/v4/','modules/')||'index.html'
+  requests.push(path)
+  const file=path.startsWith('modules/')?path:'www/'+path
+  return fs.existsSync(file)?route.fulfill({path:file}):route.abort()
+ })
+ await page.goto(origin)
+ await page.waitForSelector('.moduleRow',{timeout:5000})
+ return requests
+}
+module.exports={local}
+if(require.main===module)(async()=>{
+ const b=await webkit.launch()
+ try{
+ for(const {id,files} of require('./modules/catalog.json')){
+  const p=await b.newPage({serviceWorkers:'block'})
+  p.setDefaultTimeout(12000)
+  p.on('pageerror',e=>console.log(id,e.message))
+  const req=await local(p)
+  assert(!req.some(x=>x.startsWith('modules/')&&x.endsWith('.js')))
+  await p.locator(`[onclick="changePack('${id}')"]`).click()
+  await p.waitForSelector(id==='problems'?'#lookup':'.grid')
+  assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3)),['base',...files,'registry','studio','app'])
+  await p.evaluate(id=>{
+   if(id==='problems'){openProblem(problemIndex[0]);home();return}
+   for(let i=1;i<=courseSize(id);i++){
+    article(i);home();start(i,'exam')
+    if(!current.a)throw Error(id+i)
+    home()
+   }
+  },id)
+  await p.evaluate(()=>updates())
+  p.once('dialog',d=>d.accept())
+  await p.locator('.remove').click()
+  await p.waitForSelector('h1')
+  assert.deepEqual(await p.evaluate(async()=>Object.keys((await packStore()).data)),[])
+  await p.close()
+  console.log(id,'ok')
+ }
+ }finally{await b.close()}
+})()

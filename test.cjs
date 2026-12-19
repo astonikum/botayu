@@ -1,14 +1,23 @@
 const assert=require('node:assert/strict')
 const {webkit}=require('playwright')
-const {pathToFileURL}=require('node:url')
 ;(async()=>{
  const browser=await webkit.launch()
  try{
- const page=await browser.newPage({viewport:{width:390,height:844},offline:true,hasTouch:true})
+ const page=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block",hasTouch:true})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- await page.goto(pathToFileURL(process.cwd()+'/www/index.html').href)
- assert.equal(await page.locator('.card').count(),13,errors.join())
+ await require('./module-test.cjs').local(page)
+ await page.evaluate(async()=>{
+  const ids=directory.map(d=>d.id),data={}
+  for(const name of required(pack,ids)){
+   const hash=pack.files[name].hash
+   data[hash]=await verifiedFile(await fetch(packURL+name+'.js'),hash)
+  }
+  await packStore({ids,manifest:pack.manifest,data})
+ })
+ await page.reload()
+ await page.waitForSelector('.card')
+ assert.equal(await page.locator('.card').count(),28,errors.join())
  console.log(await page.evaluate(()=>[bank.length,Object.keys(keys).length,stress.length,Object.values(spelling).flat().length]))
  await page.screenshot({path:'/tmp/botphone.png'})
  assert.ok(await page.evaluate(()=>{
@@ -39,9 +48,13 @@ const {pathToFileURL}=require('node:url')
  await page.evaluate(()=>answer(current.a))
  assert.equal(await page.evaluate(()=>streak),1)
  await page.evaluate(()=>answer('wrong'))
- await page.getByText('Продолжить').click()
+ const prompt=await page.locator('.prompt').innerText()
+ await page.getByText('Попробовать снова').click()
+ assert.equal(await page.locator('.prompt').innerText(),prompt)
+ await page.evaluate(()=>answer(current.a))
  await page.reload()
- assert.deepEqual(await page.evaluate(()=>ui.stats[4]),{total:2,right:1})
+ await page.waitForSelector(".card")
+ assert.deepEqual(await page.evaluate(()=>({total:ui.stats[4].total,right:ui.stats[4].right})),{total:2,right:1})
  await page.evaluate(()=>{
  if(new Set(bank.map(x=>x[0])).size!==2140)throw Error('bank')
  if(drills[6].length<30)throw Error('Слишком мало предложений')
@@ -76,11 +89,12 @@ const {pathToFileURL}=require('node:url')
  if(current.choices.join('')!=='аеёиоуыэюя')throw Error('Гласные')
  answer('е')
  if(!dialog.open)throw Error('е и ё')
+ ui.weak={}
  next()
  answer('я')
  if(!dialog.open||!dialog.textContent.includes('клеить'))throw Error('Клеить')
  dialog.close()
- for(const n of [0,13,...Object.keys(topics).map(Number)]){
+ for(const n of [0,28,...range(12,1)]){
  for(const m of ['easy','exam']){
  start(n,m)
  if(!current.a||!current.r)throw Error(n)
@@ -101,7 +115,8 @@ const {pathToFileURL}=require('node:url')
  await page.getByLabel('Ответ').fill('1234')
  await page.getByText('Проверить').click()
  await page.evaluate(()=>home())
- await page.getByLabel('Предмет').selectOption('it')
+ await page.getByLabel('Предмет').click()
+ await page.getByRole('button',{name:'Информатика',exact:true}).click()
  assert.equal(await page.locator('.card').count(),27)
  await page.getByText('Вариант из 27 заданий').click()
  const oldStats=await page.evaluate(()=>JSON.stringify(ui.stats))
@@ -113,7 +128,7 @@ const {pathToFileURL}=require('node:url')
   if(!main.textContent.includes('27 из 27'))throw Error('Нет результата')
   home()
  })
- await page.getByLabel('Предмет').selectOption('math')
+ await page.evaluate(()=>selectSubject('math'))
  assert.equal(await page.locator('.card').count(),19)
  await page.getByText('Вариант из 19 заданий').click()
  await page.evaluate(()=>{
@@ -129,24 +144,32 @@ const {pathToFileURL}=require('node:url')
   }
   for(let n=13;n<=19;n++){
    if(current.n!==n||!current.extended)throw Error('Развёрнутый ответ '+n)
-   document.querySelector('.proof textarea').value='x < 0'
-   document.querySelector('.proof button').click()
-   if(!document.querySelector('.solution').textContent.includes(current.a)||document.querySelector('textarea').value!=='x < 0')throw Error('Разбор '+n)
-   document.querySelectorAll('.solution button')[n===14?0:1].click()
+   if(main.querySelector('textarea,.solution,form'))throw Error('Лишнее поле')
+   main.querySelector('.discuss').click()
+   const input=dialog.querySelector('textarea')
+   if(input.value)throw Error('Чужая переписка')
+   input.value='x < 0';input.dispatchEvent(new Event('input'))
+   dialog.close();chat(true)
+   if(dialog.querySelector('textarea').value!=='x < 0')throw Error('Черновик')
+   if(n===14)aiVerdict(current,'incorrect')
+   aiVerdict(current,'continue')
+   if(current.chat.passed)throw Error('Неполное решение')
+   aiVerdict(current,'correct')
+   dialog.close()
+   main.querySelector('.advance').click()
   }
-  if(!main.textContent.includes('18 из 19')||ui.math.stats[14].right!==0)throw Error('Самооценка')
+  if(!main.textContent.includes('18 из 19')||ui.math.stats[14].right!==0)throw Error('Проверка решения')
   home()
  })
- await page.getByLabel('Предмет').selectOption('code')
+ await page.evaluate(()=>selectSubject('it'))
  await page.getByLabel('Настройки').click()
  await page.getByText('C++',{exact:true}).click()
  await page.reload()
- assert.equal(await page.getByLabel('Предмет').inputValue(),'code')
- await page.locator('.card').first().click()
- await page.getByText('С выбором ответа').click()
+ await page.waitForSelector('.card')
+ await page.evaluate(()=>start(28,'exam'))
  assert.match(await page.locator('pre').textContent(),/cout/)
  await page.evaluate(()=>{
-  for(const [id,course] of Object.entries(courses)){
+  for(const [id,course] of Object.entries({it,math:mathTopics})){
    selectSubject(id)
    for(const lang of ['Python','C++']){
     ui.lang=lang
@@ -163,15 +186,105 @@ const {pathToFileURL}=require('node:url')
     }
    }
   }
-  start(1,'exam')
+  selectSubject('it');start(40,'exam')
   answer('неверно')
   if(!dialog.open||!dialog.textContent.includes('Сдвиг'))throw Error('Нет разбора')
-  next()
+  redo()
   answer(current.a.toLowerCase())
-  if(streak!==1)throw Error('Проверка формулы')
+  if(!missed&&solved!==1)throw Error('Повтор')
+  if(streak!==0)throw Error('Проверка формулы')
   selectSubject('ru')
  })
  assert.equal(await page.evaluate(()=>JSON.stringify(ui.stats)),oldStats)
+ await page.evaluate(()=>{
+  for(const id of Object.keys(subjects)){
+   selectSubject(id)
+   for(let i=1;i<=courseSize(id);i++){
+    article(i)
+    if(main.innerText.includes('undefined'))throw Error(id+i)
+    home()
+    start(i,regional[id]?'explain':'exam')
+    if(!current.a||current.n!==i||!current.r)throw Error(id+i)
+    if(id==='ru'&&i===22){
+     for(const b of main.querySelectorAll('.prompt + .answers button'))b.click()
+     if(main.querySelector('form input').value!=='12')throw Error('Порядок ответов')
+    }
+    if(id==='ru'&&i===9){
+     const slot=document.querySelector('.slot')
+     slot.click();dialog.querySelector('button').click()
+     if(slot.textContent!=='а')throw Error('Пропуски')
+     slot.textContent='ь'
+     if(checkLetters(current))throw Error('Ошибочная буква')
+     slot.textContent='…'
+     if(!checkLetters(current))throw Error('Пустой черновик')
+    }
+    home()
+   }
+  }
+  for(const n of range(4,1)){
+   const q=codeGap(n)
+   if(!checkGap(q.a,q)||checkGap('alert(0)',q))throw Error('Код')
+  }
+  selectSubject('ru')
+  for(const m of ['easy','exam']){
+   start(6,m)
+   const types=new Set()
+   for(let j=0;j<8;j++){
+    types.add(m==='easy'?!!current.choices?.includes('Нет ошибки')&&current.choices.length>1:!!current.id)
+    answer(current.a.split('|')[0])
+   }
+   if(types.size!==2)throw Error('Нет чередования в № 6')
+   home()
+  }
+  selectSubject('coding')
+  for(const lang of ['Python','C++']){
+   ui.lang=lang
+   for(let i=1;i<=4;i++){
+    start(i,'exam')
+    if(fixMatches(current,current.a))throw Error('Нет выбранной строки')
+    main.querySelectorAll('.line')[current.line].click()
+    answer(current.a)
+    if(solved!==1)throw Error('Исправление '+i)
+    home()
+   }
+  }
+  selectSubject('physics')
+  beginRace('speed')
+  for(let i=0;i<10;i++)answer(current.a)
+  if(race||!progress().speed||!main.innerText.includes('10 из 10'))throw Error('Спидран')
+  home()
+  beginRace('blitz')
+  answer(current.a)
+  race.start-=61000
+  answer(current.a)
+  if(race||progress().blitz!==1)throw Error('Блиц')
+  home()
+  start(21,'exam');chat()
+  if(dialog.querySelectorAll('[data-ai]').length!==2)throw Error('Выбор модели')
+  for(const b of dialog.querySelectorAll('button')){
+   if(getComputedStyle(b).backgroundColor!=='rgba(0, 0, 0, 0)')throw Error('Фон кнопок')
+  }
+  selectSubject('coding')
+  if(main.querySelector('.coach')||!main.querySelector('.arcade').textContent.includes('Для меня'))throw Error('План')
+  if(!priorities().some(t=>t.reason.includes('Не завершено'))) {
+   start(3,'exam');home()
+   if(!priorities().some(t=>t.reason.includes('Не завершено')))throw Error('Прерванное задание')
+  }
+  problemBank()
+  const check=main.querySelector('#localOnly')
+  check.click()
+  if(!main.querySelector('#count').textContent.endsWith(String(Object.keys(practiceNotes).length)))throw Error('Условия')
+  const row=problemIndex.find(r=>r[1]==='4/A')
+  openProblem(row)
+  let field=main.querySelector('.pad textarea')
+  field.value='if w > 2:\n    print("YES")'
+  field.oninput()
+  if(!main.querySelector('.tok-kw')||!main.querySelector('.tok-str'))throw Error('Подсветка')
+  androidBack()
+  openProblem(row)
+  if(main.querySelector('.pad textarea').value!==field.value)throw Error('Черновик кода')
+  if(problemIndex.length<22000||problemIndex.some(r=>r[2].includes('·')))throw Error('Архив')
+ })
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })()

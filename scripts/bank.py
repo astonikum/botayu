@@ -40,4 +40,4 @@ while True:
     page+=1
     if page*100>=total: break
 assert len(bank)==len(set(row[0] for row in bank))==total
-Path('www/bank.js').write_text('const bank='+json.dumps(bank,ensure_ascii=False,indent=1))
+Path('modules/bank.js').write_text('const bank='+json.dumps(bank,ensure_ascii=False,indent=1))

@@ -264,6 +264,31 @@ const {webkit}=require('playwright')
   for(const b of dialog.querySelectorAll('button')){
    if(getComputedStyle(b).backgroundColor!=='rgba(0, 0, 0, 0)')throw Error('Фон кнопок')
   }
+  const mic=dialog.querySelector('#mic'),draft=dialog.querySelector('#message')
+  const commands=[]
+  window.BotayuMic={postMessage:msg=>commands.push(msg)}
+  const pressMic=()=>{
+   mic.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}))
+   const [command,id]=commands.at(-1).split(':')
+   if(command!=='start')throw Error('Запуск микрофона')
+   return (type,value)=>BotayuMic.onmessage({data:JSON.stringify({id,type,value})})
+  }
+  const permission=pressMic()
+  permission('permission')
+  permission('granted')
+  if(voice||draft.hidden)throw Error('Запись после запроса разрешения')
+  const cancelled=pressMic()
+  cancelled('ready')
+  stopVoice()
+  const recognition=pressMic()
+  cancelled('result','Отменено')
+  recognition('ready')
+  recognition('level',6)
+  recognition('result','Проверка')
+  if(draft.value)throw Error('Преждевременная отправка')
+  mic.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter'}))
+  if(voice||draft.hidden||draft.value!=='Проверка')throw Error('Результат диктовки')
+  delete window.BotayuMic
   selectSubject('coding')
   if(main.querySelector('.coach')||!main.querySelector('.arcade').textContent.includes('Для меня'))throw Error('План')
   if(!priorities().some(t=>t.reason.includes('Не завершено'))) {

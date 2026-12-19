@@ -294,13 +294,43 @@ function stopVoice(){voice?.cancel()}
 window.addEventListener('pagehide',stopVoice)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVoice()})
 document.addEventListener('close',e=>{if(e.target===dialog&&!dialog.open)stopVoice()},true)
+function voiceMeter(canvas,level){
+ let frame
+ const width=canvas.clientWidth,height=canvas.clientHeight,scale=devicePixelRatio||1
+ canvas.width=width*scale;canvas.height=height*scale
+ const g=canvas.getContext('2d'),bars=new Float32Array(Math.max(1,Math.floor((width-22)/5)))
+ g.scale(scale,scale)
+ g.strokeStyle='white';g.lineWidth=2.5;g.lineCap='round'
+ let last=-100,peak=0
+ const draw=(time=0)=>{
+  peak=Math.max(peak,level())
+  if(time-last>=48){
+   last=time
+   bars.copyWithin(0,1)
+   bars[bars.length-1]=Math.min(1,Math.sqrt(Math.max(0,peak-.004)*5))
+   peak=0
+   g.clearRect(0,0,width,height)
+   bars.forEach((v,i)=>{
+    const x=width/2+(i-(bars.length-1)/2)*5,h=.7+v*(height/2-7)
+    g.globalAlpha=Math.min(1,(i+1)/7)*(v?1:.45)
+    g.beginPath();g.moveTo(x,height/2-h);g.lineTo(x,height/2+h);g.stroke()
+   })
+  }
+  frame=requestAnimationFrame(draw)
+ }
+ draw()
+ return ()=>cancelAnimationFrame(frame)
+}
 function bindMic(mic,field,notice,onVoice){
  function press(e){
   if(voice||mic.disabled||e.button>0)return
   e.preventDefault()
+  const native=window.BotayuMic
   const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
-  if(!Speech||!navigator.mediaDevices?.getUserMedia){
-   notice.textContent='Браузер не поддерживает распознавание. Используйте диктовку на клавиатуре.'
+  if(!native&&(!Speech||!navigator.mediaDevices?.getUserMedia)){
+   notice.textContent=/Android/.test(navigator.userAgent)&&location.hostname==='tauri.localhost'
+    ?'Для диктовки обновите Ботаю и Android System WebView.'
+    :'Используйте диктовку на клавиатуре.'
    field.focus();return
   }
   if(e.pointerId!=null)mic.setPointerCapture(e.pointerId)
@@ -309,9 +339,9 @@ function bindMic(mic,field,notice,onVoice){
   canvas.ariaLabel='Уровень голоса'
   field.before(canvas)
   field.hidden=true
-  let rec,ctx,stream,frame,timeout,text='',released=false
+  let rec,ctx,stream,stopDrawing,timeout,text='',released=false
   const stopMeter=()=>{
-   cancelAnimationFrame(frame)
+   stopDrawing?.()
    stream?.getTracks().forEach(t=>t.stop())
    if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})
    ctx=null
@@ -337,6 +367,43 @@ function bindMic(mic,field,notice,onVoice){
    if(rec)rec.stop()
    else done('Удерживайте микрофон до начала записи.')
   }}
+  if(native){
+   const id=crypto.randomUUID()
+   const post=command=>native.postMessage(command+':'+id)
+   let volume=0
+   rec={stop:()=>post('stop'),abort:()=>post('cancel')}
+   native.onmessage=event=>{
+    const message=JSON.parse(event.data)
+    if(message.id!==id||!field.isConnected||!dialog.open)return
+    if(message.type==='granted'||message.type==='denied'){
+     notice.textContent=message.type==='granted'?'Удерживайте микрофон для записи.':'Разрешите микрофон в настройках приложения Ботаю.'
+     return
+    }
+    if(voice!==state)return
+    switch(message.type){
+     case 'permission':done('Разрешите доступ к микрофону');break
+     case 'ready':
+      if(released)return
+      mic.dataset.recording='true'
+      notice.textContent='Отпустите, чтобы отправить'
+      stopDrawing=voiceMeter(canvas,()=>volume)
+      break
+     case 'level':volume=Math.max(0,Math.min(1,message.value/12))**2/5;break
+     case 'error':done(message.value);break
+     case 'result':
+      text=message.value.trim()
+      if(released)done(text?'':'Не расслышал.',true)
+      else{
+       stopMeter()
+       notice.textContent='Отпустите, чтобы отправить'
+       state.release=()=>done(text?'':'Не расслышал.',true)
+      }
+    }
+   }
+   notice.textContent='Включаю микрофон…'
+   post('start')
+   return
+  }
   notice.textContent='Разрешите доступ к микрофону'
   mic.dataset.recording='true'
   try{
@@ -349,31 +416,12 @@ function bindMic(mic,field,notice,onVoice){
     analyser.fftSize=1024
     ctx.createMediaStreamSource(stream).connect(analyser)
     const samples=new Float32Array(analyser.fftSize)
-    const width=canvas.clientWidth,height=canvas.clientHeight,scale=devicePixelRatio||1
-    canvas.width=width*scale;canvas.height=height*scale
-    const g=canvas.getContext('2d'),bars=new Float32Array(Math.max(1,Math.floor((width-22)/5)))
-    g.scale(scale,scale)
-    g.strokeStyle='white';g.lineWidth=2.5;g.lineCap='round'
-    let last=-100,peak=0
-    const draw=(time=0)=>{
+    stopDrawing=voiceMeter(canvas,()=>{
      analyser.getFloatTimeDomainData(samples)
      let energy=0
      for(const x of samples)energy+=x*x
-     peak=Math.max(peak,Math.sqrt(energy/samples.length))
-     if(time-last>=48){
-      last=time
-      bars.copyWithin(0,1)
-      bars[bars.length-1]=Math.min(1,Math.sqrt(Math.max(0,peak-.004)*5))
-      peak=0
-      g.clearRect(0,0,width,height)
-      bars.forEach((v,i)=>{
-       const x=width/2+(i-(bars.length-1)/2)*5,h=.7+v*(height/2-7)
-       g.globalAlpha=Math.min(1,(i+1)/7)*(v?1:.45)
-       g.beginPath();g.moveTo(x,height/2-h);g.lineTo(x,height/2+h);g.stroke()
-      })
-     }
-     frame=requestAnimationFrame(draw)
-    }
+     return Math.sqrt(energy/samples.length)
+    })
     rec=new Speech()
     rec.lang='ru-RU';rec.continuous=true;rec.interimResults=true
     rec.onresult=e=>{text=Array.from(e.results,r=>r[0].transcript.trim()).filter(Boolean).join(' ')}
@@ -382,7 +430,6 @@ function bindMic(mic,field,notice,onVoice){
      else if(voice===state){stopMeter();notice.textContent='Запись завершена. Отпустите для отправки.';state.release=()=>done(text?'':'Не расслышал.',true)}}
     rec.start()
     notice.textContent='Отпустите, чтобы отправить'
-    draw()
    }).catch(()=>done('Нет доступа к микрофону или распознаванию речи.'))
   }catch{done('Браузер не поддерживает запись.')}
  }

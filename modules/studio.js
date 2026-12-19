@@ -37,8 +37,8 @@ function updates(){
  const url=info?.[/Android/.test(navigator.userAgent)?'android':'mac']
  page('Загрузки',`${moduleList(true)}
 
- <h2>Ботаю ${coreVersion}</h2><p>Обновляются только скачанные модули. Удаление сохраняет статистику и черновики.</p>
- ${web?`<button class="primary" onclick="location.reload()">Обновить веб-версию</button>`:url&&/^https:\/\/31\.76\.27\.247\/releases\/[a-zA-Z0-9._-]+$/.test(url)&&info.version!==coreVersion?`<a class="row" href="${url}">Обновить приложение</a>`:'<small>Нет доступной сборки</small>'}`)
+ <h2>Ботаю ${coreVersion}</h2>
+ ${web?`<button class="primary" onclick="location.reload()">Обновить веб-версию</button>`:url&&/^https:\/\/31\.76\.27\.247\/releases\/[a-zA-Z0-9._-]+$/.test(url)&&info.version!==coreVersion?`<a class="row" href="${url}">Обновить приложение</a>`:''}`)
 }
 async function request(path,data,auth=session){
  const headers={}
@@ -48,7 +48,7 @@ async function request(path,data,auth=session){
  if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||(res.status===429?'Слишком часто. Попробуйте позже.':'')||'Ошибка сервера')
  return res.json()
 }
-const dayKey=date=>date.toLocaleDateString('sv-SE',session?{timeZone:'Europe/Moscow'}:undefined)
+const dayKey=date=>date.toLocaleDateString('sv-SE',{timeZone:'Europe/Moscow'})
 function track(q,ok){
  const log=(ui.days??={})[dayKey(new Date())]??=[0,0]
  log[0]++;if(ok)log[1]++
@@ -71,11 +71,12 @@ async function syncResults(){
  if(syncing||!session)return
  syncing=true
  const message=text=>{const el=document.querySelector('#sync');if(el)el.textContent=text}
- message('Синхронизация…')
+ message('')
  try{
   do{
    const keys=pendingEvents()
    const events=keys.map(k=>JSON.parse(localStorage.getItem(k))).filter(Boolean)
+   const initialAvatar=ui.avatar
    const profile=await request('sync',{user:session.id,events})
    if(profile.id!==session.id||!profile.subjects)throw Error('Проверьте вход в аккаунт.')
    for(const k of keys)localStorage.removeItem(k)
@@ -88,13 +89,18 @@ async function syncResults(){
     Object.assign(id==='ru'?ui:(ui[id]??={}),record)
    }
    ui.days=profile.days;ui.weak=profile.weak
+   if(profile.solvedDays)ui.solvedDays=profile.solvedDays
+   if(initialAvatar===ui.avatar&&'avatar' in profile)ui.avatar=profile.avatar
    save()
-   if(document.querySelector('#charts'))charts()
-   message('Синхронизировано')
+   if(document.querySelector('#charts')){
+    charts()
+    renderProfilePhoto()
+   }
+   message('')
    break
   }while(true)
  }catch(err){
-  message(navigator.onLine?'Не удалось синхронизировать. '+err.message:'Офлайн. Результаты отправятся при подключении.')
+  message(navigator.onLine?'Ошибка синхронизации':'Офлайн')
  }finally{syncing=false}
 }
 function startSync(){
@@ -116,33 +122,11 @@ function startSync(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncResults()})
  setInterval(()=>{if(!document.hidden&&navigator.onLine)syncResults()},60000)
 }
-function account(){
- page('Аккаунт',`<section class="between"><div><h2>${session?escapeText(session.nick):'Гость'}</h2><small>${session?'С '+new Date(session.joined*1000).toLocaleDateString('ru'):'Статистика на этом устройстве'}</small></div>
- <button onclick="${session?'logout()':'login(false)'}">${session?'Выйти':'Войти'}</button></section>
- <button class="row" onclick="rememberScreen();leaders()">${icon('Статистика')} Рейтинг за 7 дней ${icon('arrow')}</button>
- <small id="sync" role="status"></small><div id="charts"></div>`)
- charts()
- if(session)syncResults()
-}
-function charts(){
- const overview=Object.entries(subjects).map(([id,name])=>{
-  const rows=Object.values((id==='ru'?ui:ui[id])?.stats||{})
-  const n=sum(rows.map(s=>s.total))
-  return n?`<div class="row"><label>${regional[id]?'Олимпиады  ':''}${name}</label><b>${sum(rows.map(s=>s.right))} из ${n}</b></div>`:''
- }).join('')
- const stats=Object.entries(progress().stats),total=sum(stats.map(([,s])=>s.total)),ok=sum(stats.map(([,s])=>s.right)),pct=total?Math.round(100*ok/total):0
- const week=range(7).map(i=>{const d=new Date(Date.now()-(6-i)*86400000);return [d.toLocaleDateString('ru',{weekday:'short',timeZone:session?'Europe/Moscow':undefined}),...(ui.days?.[dayKey(d)]||[0,0])]})
- const peak=Math.max(1,...week.map(d=>d[1]))
- document.querySelector('#charts').innerHTML=`<h2>${subjects[subject]}</h2><section class="panel between"><div class="ring" style="--pct:${pct}%"><b>${pct}%</b></div><div><b>${ok} из ${total} верно</b><p>Лучшая серия ${progress().best||0}</p><small>С первой попытки</small></div></section>
- <h2>Все предметы за неделю</h2><section class="panel"><div class="bars">${week.map(([d,t,r])=>`<div><small>${t}</small><div style="height:${80*t/peak}px"><i style="height:${t?r*100/t:0}%"></i></div>${d}</div>`).join('')}</div><small>Зелёным отмечены верные ответы, персиковым выделены ошибки</small></section>
- ${stats.filter(([,s])=>s.total).map(([n,s])=>`<div class="row"><label>${titleOf(n)}<progress value="${s.right}" max="${s.total}"></progress></label>${s.right} из ${s.total}</div>`).join('')}
- ${overview?'<h2>По предметам</h2>'+overview:''}`
-}
 function login(register){
  dialog.innerHTML=`<h2>${register?'Регистрация':'Вход'}</h2><form>
  <label>Публичный псевдоним<input name="nick" required minlength="3" maxlength="24" autocomplete="username"></label>
  <label>Пароль<input name="password" type="password" required minlength="10" maxlength="128" placeholder="Минимум 10 символов" autocomplete="${register?'new-password':'current-password'}"></label>
- <p><small>В рейтинге видны имя и результаты. Гостевой прогресс останется отдельно.</small></p><p role="alert"></p>
+ <p role="alert"></p>
  <button class="primary">${register?'Создать аккаунт':'Войти'}</button></form>
  <button class="row" onclick="login(${!register})">${register?'Уже есть аккаунт':'Зарегистрироваться'}</button><button class="row" onclick="dialog.close()">Отмена</button>`
  const form=dialog.querySelector('form')
@@ -161,26 +145,6 @@ async function logout(){
  try{await request('logout',{})}catch{if(!confirm('Сервер недоступен. Выйти только на устройстве?'))return}
  delete localStorage.session
  location.reload()
-}
-function leaders(){
- page('Рейтинг','<h2>Последние 7 дней</h2><p>По верным ответам с первой попытки. </p><div id="filters" class="wrap"></div><div id="board"></div>')
- const el=document.querySelector('#board'),filters=document.querySelector('#filters')
- let selected
- for(const [id,name] of Object.entries({'':'Все',...subjects})){
-  const b=document.createElement('button')
-  b.textContent=(regional[id]?'Олимпиады  ':'')+name
-  filters.append(b)
-  b.onclick=async()=>{
-   selected=id
-   for(const option of filters.children)option.setAttribute('aria-pressed',option===b)
-   el.textContent='Загрузка…'
-   try{
-    const rows=await request('leaders'+(id?'?subject='+id:''))
-    if(selected===id)el.innerHTML=rows.map(([name,ok,t],i)=>`<div class="row ${name===session?.nick?'me':''}"><small>#${i+1}</small><b>${escapeText(name)}</b> ${ok} из ${t}</div>`).join('')||'<p>На этой неделе пока нет результатов.</p>'
-   }catch{if(selected===id)el.textContent='Не удалось получить рейтинг.'}
-  }
- }
- filters.firstChild.click()
 }
 function theory(){
  const ru=subject==='ru'
@@ -445,7 +409,7 @@ function chat(){
  <button class="icon" id="mic" aria-label="Удерживайте для диктовки">${icon('Микрофон')}</button>
  <button class="icon" id="send" aria-label="Отправить">${icon('arrow')}</button></div>
  <small class="micNote" role="status"></small>
- <small class="privacy">Удерживайте микрофон и отпустите для отправки. Текст и условие получит DeepSeek V4 Flash через VibeCode. ИИ может ошибаться.</small>
+ <small class="privacy">Сообщения и условие передаются в VibeCode.</small>
  </section>`
  const find=s=>dialog.querySelector(s)
  const input=find('#message'),send=find('#send'),mic=find('#mic'),messages=find('#messages'),access=find('#access')
@@ -456,7 +420,7 @@ function chat(){
   function bubble(role,text){
    const el=document.createElement('p');el.className=role;el.textContent=text;messages.append(el)
   }
-  if(!state.turns.length)bubble('notice','Как вы начали решение? Можно закрыть чат, перечитать условие и вернуться.')
+  if(!state.turns.length)bubble('notice','Как вы начали решение?')
   for(const m of state.turns)bubble(m.role,m.content)
   if(state.busy)bubble('notice','Обдумываю…')
   if(q?.extended&&state.passed){
@@ -526,7 +490,6 @@ function studyPlan(diagnose=false){
  const ids=top.map(t=>t.i)
  const list=test||regional[subject]?ids:ids.concat(ids)
  dialog.innerHTML=`<div class="between"><h2>${test?'Диагностика':'Для меня'}</h2>${button('Закрыть','dialog.close()')}</div>
- <p>${test?'Проверим уровень по нескольким темам.':'Сначала незавершённые, сложные и редкие темы.'}</p>
  ${top.map(t=>`<p class="between"><b>${titleOf(t.i)}</b><small>${t.reason}</small></p>`).join('')}
  <button class="primary">Начать (${list.length})</button>
  ${test?'':'<button class="row" onclick="studyPlan(true)">Пройти диагностику</button>'}`

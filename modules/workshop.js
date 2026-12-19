@@ -29,8 +29,8 @@ function problemLink([origin,id]){
 function problemBank(initial='',samplesOnly=false){
  page('Задачник',`<div class="wrap" id="sources">${['Все','ACMP','AtCoder'].map(s=>'<button>'+s+'</button>').join('')}</div>
  <label class="samplesOnly"><input type="checkbox" id="samplesOnly"> С примерами ввода и вывода</label>
- <input id="lookup" type="search" aria-label="Поиск задач" placeholder="Название или номер">
- <div class="between"><button id="category">Все категории</button><button id="random">Случайная</button></div>
+ <div class="searchDock"><input id="lookup" type="search" aria-label="Поиск задач" placeholder="Название или номер">
+ <div class="between"><button id="category">Все категории</button><button id="random">Случайная</button></div></div>
  <p id="count"></p><section id="problems"></section>`)
  const categories=main.querySelector('#category'),list=main.querySelector('#problems'),input=main.querySelector('#lookup'),sources=main.querySelectorAll('#sources button')
  let rows,filtered,tag='',pos
@@ -95,7 +95,7 @@ function openProblem(row){
  page('Практикум',`<section class="exercise practice workshop"><small>${escapeText(origin+' '+id.split('/').at(-1)+'  '+tags.map(problemTag).join('  '))}</small><h2 class="prompt">${escapeText(name)}</h2>
  ${problemContent(task)}
  <div class="wrap languages"><button>Python</button><button>C++</button></div><div id="source"></div><div class="runPanel"></div><div class="actions"><button id="copy">Скопировать код</button><button class="discuss">Обсудить решение</button></div>
- <small id="draft">Код хранится на этом устройстве. Судейские тесты доступны на площадке.</small><a href="${problemLink(row)}" target="_blank" rel="noopener noreferrer">Источник</a></section>`)
+ <small id="draft"></small><a href="${problemLink(row)}" target="_blank" rel="noopener noreferrer">Источник</a></section>`)
  let code
  function selectLanguage(lang){
   ui.lang=lang

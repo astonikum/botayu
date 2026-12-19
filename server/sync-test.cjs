@@ -30,6 +30,13 @@ async function api(path,token,body){
    return p
   }
   const a=await device('register'),c=await device('login')
+  assert.equal(await a.evaluate(()=>dailySeries().current),0)
+  assert.deepEqual(await a.evaluate(()=>{
+   ui.solvedDays=['2026-10-01','2026-10-02','2026-10-04']
+   const results=['2026-10-02','2026-10-03','2026-10-04','2026-10-06'].map(day=>dailySeries(new Date(day+'T11:00:00Z')).current)
+   delete ui.solvedDays
+   return results
+  }),[2,2,1,0])
   await a.evaluate(async()=>{start(1,'exam');answer(current.a);home();await syncResults()})
   await c.evaluate(()=>syncResults())
   assert.deepEqual(await c.evaluate(()=>[progress().best,progress().stats[1].total,progress().stats[1].finished]),[1,1,1])
@@ -53,6 +60,34 @@ async function api(path,token,body){
   assert.equal(stats[0][2].right,0)
   assert.equal(stats[0][2].finished,1)
   assert.deepEqual(Object.values(stats[1]),[[2,1]])
+  const yesterday=Math.floor(Date.now()/1000)-86400
+  const event={event:crypto.randomUUID(),subject:'physics',topic:2,kind:'finished',stamp:yesterday}
+  await api('sync',token,{user:id,events:[event,event]})
+  await a.evaluate(()=>syncResults())
+  assert.equal(await a.evaluate(()=>dailySeries().current),2)
+  assert.equal((await api('avatar',token,{user:id+1,pixels:null})).status,409)
+  assert.equal((await api('avatar',token,{user:id,pixels:'bad'})).status,400)
+  await a.evaluate(()=>account())
+  await a.locator('#profilePhoto').click()
+  await a.locator('input[type=file]').setInputFiles('src-tauri/icons/128x128.png')
+  await a.getByText('Сохранить',{exact:true}).click()
+  await a.waitForSelector('#profilePhoto img')
+  await c.evaluate(()=>syncResults())
+  assert(await c.evaluate(()=>ui.avatar?.startsWith('iVBOR')))
+  await c.evaluate(()=>{account();rememberScreen();leaders()})
+  await c.waitForSelector('.rankLine.self img')
+  assert.match(await c.locator('.rankLine.self').innerText(),/50%/)
+  await c.locator('.rankNav .packTabs button').nth(1).click()
+  assert.equal(await c.locator('.subjectNav h2').innerText(),'Математика')
+  await c.locator('.subjectNav button').last().click()
+  assert.equal(await c.locator('.subjectNav h2').innerText(),'Физика')
+  await c.evaluate(()=>androidBack())
+  await c.locator('#profilePhoto').click()
+  await c.locator('#removePhoto').click()
+  await c.getByText('Сохранить',{exact:true}).click()
+  await c.waitForSelector('#profilePhoto img',{state:'detached'})
+  await a.evaluate(()=>syncResults())
+  assert.equal(await a.evaluate(()=>ui.avatar),null)
   console.log('Two devices, account isolation, offline retry and deduplication passed')
  }finally{await b.close()}
 })()

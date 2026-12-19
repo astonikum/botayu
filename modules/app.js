@@ -66,7 +66,7 @@ function settings(){
 }
 let filtered,position
 function catalog(){
- page('Банк ФИПИ',`<h2>Русский язык</h2><input placeholder="Номер или текст задания" type="search" aria-label="Поиск" oninput="filterBank(this.value)"><p id="count"></p><section id="results"></section>`)
+ page('Банк ФИПИ',`<div class="searchDock"><input placeholder="Номер или текст задания" type="search" aria-label="Поиск" oninput="filterBank(this.value)"></div><p id="count"></p><section id="results"></section>`)
  filterBank('')
 }
 function filterBank(s){
@@ -227,11 +227,11 @@ function recordResult(ok,fromChat=false){
   }else if(ok&&q.word&&ui.weak?.[q.word])ui.weak[q.word]--
   save()
  }
- if(ok){const s=progress().stats[q.n];s.finished=(s.finished||0)+1;queueStat('finished',q.n);save();solved++;return next()}
+ if(ok){const s=progress().stats[q.n];s.finished=(s.finished||0)+1;queueStat('finished',q.n);markSolvedDay();save();solved++;return next()}
  missed=true
  document.querySelector('.score').innerHTML='✓ '+(solved-skipped)+' '+icon('fire')+'0'
  if(fromChat)return
- dialog.innerHTML=`<small>Проверим ещё раз</small><h2>${escapeText(q.label||q.a.replaceAll('|',' или '))}</h2><p>${escapeText(q.r)+(q.id&&q.n>=7&&q.n<=12?'\n\n'+topics[q.n][2]:'')}</p><button class="primary" onclick="redo()">Попробовать снова</button>`
+ dialog.innerHTML=`<h2>${escapeText(q.label||q.a.replaceAll('|',' или '))}</h2><p>${escapeText(q.r)+(q.id&&q.n>=7&&q.n<=12?'\n\n'+topics[q.n][2]:'')}</p><button class="primary" onclick="redo()">Попробовать снова</button>`
  dialog.showModal();dialog.scrollTop=0
 }
 function redo(){

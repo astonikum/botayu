@@ -1,4 +1,4 @@
-import asyncio, hashlib, re, secrets, sqlite3, time
+import asyncio, base64, hashlib, re, secrets, sqlite3, struct, time, zlib
 from pathlib import Path
 from aiohttp import web, ClientSession, ClientTimeout, ClientError
 from argon2 import PasswordHasher
@@ -8,6 +8,7 @@ db=sqlite3.connect('study.db')
 db.executescript("""
 PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT UNIQUE, nick TEXT, pass TEXT, joined INTEGER);
+CREATE TABLE IF NOT EXISTS avatars(user INTEGER PRIMARY KEY, image TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user INTEGER, expires INTEGER);
 CREATE TABLE IF NOT EXISTS results(user INTEGER, event TEXT, subject TEXT, topic INTEGER, correct INTEGER, stamp INTEGER, PRIMARY KEY(user,event));
 CREATE TABLE IF NOT EXISTS activity(user INTEGER, event TEXT, subject TEXT, topic INTEGER, kind TEXT, value NUMERIC, stamp INTEGER, word TEXT, PRIMARY KEY(user,event));
@@ -62,6 +63,47 @@ digest=lambda token:hashlib.sha256(token.encode()).hexdigest()
 def fail(msg,status=400):
     return web.json_response({'error':msg},status=status)
 
+def save_avatar(uid,data):
+    if data.get('user')!=uid:return fail('Аккаунт изменился',409)
+    pixels=data.get('pixels')
+    if pixels is None and 'pixels' in data:
+        with db:db.execute('DELETE FROM avatars WHERE user=?',(uid,))
+        return web.json_response({'avatar':None})
+    if not isinstance(pixels,str):return fail('Выберите фото')
+    try:rgb=base64.b64decode(pixels,validate=True)
+    except ValueError:return fail('Повреждённое изображение')
+    size=80
+    stride=size*3
+    if len(rgb)!=size*stride:return fail('Некорректный размер фото')
+    # Build a fixed-size PNG from RGB only, without retaining metadata or uploaded files.
+    def chunk(tag,body):
+        return struct.pack('>I',len(body))+tag+body+struct.pack('>I',zlib.crc32(tag+body))
+    header=struct.pack('>IIBBBBB',size,size,8,2,0,0,0)
+    rows=b''.join(b'\0'+rgb[i:i+stride] for i in range(0,len(rgb),stride))
+    png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',header)+chunk(b'IDAT',zlib.compress(rows))+chunk(b'IEND',b'')
+    image=base64.b64encode(png).decode()
+    with db:db.execute('INSERT OR REPLACE INTO avatars VALUES(?,?)',(uid,image))
+    return web.json_response({'avatar':image})
+
+def leaderboard(subject,uid,now):
+    rows=db.execute("""
+        WITH scores AS (
+            SELECT user, sum(correct) AS hits, count(*) AS attempts
+            FROM results WHERE stamp>=? AND (? IS NULL OR subject=?)
+            GROUP BY user HAVING sum(correct)>0
+        ), ranked AS (
+            SELECT user, nick, hits, attempts,
+                   row_number() OVER (ORDER BY hits DESC, attempts, nick) AS place,
+                   count(*) OVER () AS participants
+            FROM scores JOIN users ON user=users.id
+        )
+        SELECT nick,hits,attempts,place,participants,image,ranked.user IS ?
+        FROM ranked LEFT JOIN avatars ON ranked.user=avatars.user
+        WHERE place<=50 OR ranked.user=? ORDER BY place
+    """,(now-604800,subject or None,subject,uid,uid)).fetchall()
+    return [dict(nick=nick,right=right,total=total,place=place,participants=count,avatar=image,me=bool(me))
+            for nick,right,total,place,count,image,me in rows]
+
 def sync_profile(uid,data,now):
     if data.get('user')!=uid:return fail('Аккаунт изменился. Войдите заново.',409)
     events=data.get('events')
@@ -91,6 +133,7 @@ def sync_profile(uid,data,now):
                 value=-1 if ok else 2
             db.execute('INSERT OR IGNORE INTO activity VALUES(?,?,?,?,?,?,?,?)',(uid,key,s,n,kind,value,stamp,word))
     profile,days,weak={},{},{}
+    solved_days=set()
     def topic(s,n):
         return profile.setdefault(s,{'stats':{}})['stats'].setdefault(n,dict(total=0,right=0,recent=[],opened=0,finished=0))
     for s,n,ok,stamp in db.execute('SELECT subject,topic,correct,stamp FROM results WHERE user=? ORDER BY stamp,rowid',(uid,)):
@@ -99,20 +142,24 @@ def sync_profile(uid,data,now):
         t['right']+=ok
         t['last']=stamp*1000
         t['recent']=t['recent'][-4:]+[ok]
+        day=time.strftime('%Y-%m-%d',time.gmtime(stamp+10800))
+        if ok:solved_days.add(day)
         if stamp>=now-8*86400:
-            day=time.strftime('%Y-%m-%d',time.gmtime(stamp+10800))
             counts=days.setdefault(day,[0,0])
             counts[0]+=1
             counts[1]+=ok
-    for s,n,kind,value,word in db.execute('SELECT subject,topic,kind,value,word FROM activity WHERE user=? ORDER BY stamp,rowid',(uid,)):
+    for s,n,kind,value,word,stamp in db.execute('SELECT subject,topic,kind,value,word,stamp FROM activity WHERE user=? ORDER BY stamp,rowid',(uid,)):
         if kind=='word':
             weak[word]=min(5,max(0,weak.get(word,0)+int(value)))
         elif kind in ('opened','finished'):
             topic(s,n)[kind]+=1
+            if kind=='finished':solved_days.add(time.strftime('%Y-%m-%d',time.gmtime(stamp+10800)))
         else:
             record=profile.setdefault(s,{'stats':{}})
             record[kind]=(min if kind=='speed' else max)(record.get(kind,value),value)
-    return web.json_response(dict(id=uid,subjects=profile,days=days,weak=weak))
+    avatar=db.execute('SELECT image FROM avatars WHERE user=?',(uid,)).fetchone()
+    return web.json_response(dict(id=uid,subjects=profile,days=days,weak=weak,
+                                  solvedDays=sorted(solved_days),avatar=avatar[0] if avatar else None))
 
 async def api(req):
     op=req.match_info['op']
@@ -154,14 +201,17 @@ async def api(req):
             return web.json_response({})
     if req.method=='GET' and op=='models':
         return web.json_response({'ready':bool(project_key())})
+    row=db.execute('SELECT id,nick,joined FROM sessions JOIN users ON users.id=user WHERE token=? AND expires>?',(digest(token),now)).fetchone()
     if req.method=='GET' and op=='leaders':
         subject=req.query.get('subject','')
         if subject and subject not in subjects:return fail('Неизвестный предмет')
-        rows=db.execute('SELECT nick,sum(correct),count(*) FROM results JOIN users ON user=users.id WHERE stamp>=? AND (? IS NULL OR subject=?) GROUP BY user HAVING sum(correct)>0 ORDER BY 2 DESC,3 ASC,1 LIMIT 50',(now-604800,subject or None,subject)).fetchall()
+        rows=leaderboard(subject,row[0] if row else None,now)
+        if req.query.get('detail')!='1':
+            return web.json_response([[r['nick'],r['right'],r['total']] for r in rows[:50]])
         return web.json_response(rows)
-    row=db.execute('SELECT id,nick,joined FROM sessions JOIN users ON users.id=user WHERE token=? AND expires>?',(digest(token),now)).fetchone()
     if not row:return fail('Войдите заново',401)
     uid,nick,joined=row
+    if op=='avatar' and req.method=='POST':return save_avatar(uid,data)
     if op=='sync' and req.method=='POST':return sync_profile(uid,data,now)
     if op=='chat' and req.method=='POST':return await mentor(data)
     if op=='result' and req.method=='POST':

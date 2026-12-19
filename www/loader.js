@@ -211,7 +211,6 @@ function emptyView(){
  const el=document.querySelector('main')
  el.innerHTML=`<header><span></span><strong>Ботаю</strong></header>
  <section class="welcome"><img src="art.svg" alt=""><h1>Что будем учить?</h1>
- <p>Выберите предмет, чтобы скачать задания и теорию для занятий без интернета.</p>
  ${moduleList(false)}</section>`
  if(!directory.length)note(statusInfo.text)
 }

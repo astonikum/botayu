@@ -36,7 +36,7 @@ if(require.main===module)(async()=>{
   await p.getByRole('button',{name:group,exact:true}).click()
   await p.locator(`[onclick="changePack('${id}')"]`).click()
   await p.waitForSelector('.grid')
-  assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3)),['base',...files,'registry','studio','app'])
+  assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3)),['base',...files,'registry','studio','profile','app'])
   await p.evaluate(id=>{
    for(let i=1;i<=courseSize(id);i++){
     article(i);home();start(i,'exam')

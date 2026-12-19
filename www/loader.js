@@ -49,6 +49,41 @@ async function download(path,read){
  }
  throw Error('Не удалось загрузить или проверить '+path)
 }
+const checkEvery=15*60*1000
+const retryAfter=2*60*1000
+let checkTimer,nextCheck=0,checking=false,checkError='',transfer=null
+let lastCheck=Number(localStorage.getItem('moduleCheck'))||0
+function clockLabel(time){
+ const date=new Date(time)
+ const today=date.toDateString()===new Date().toDateString()
+ return date.toLocaleString('ru-RU',{...(today?{}:{day:'numeric',month:'short'}),hour:'2-digit',minute:'2-digit'})
+}
+function updatePanel(){
+ const title=transfer?transfer.title:checkError|| (checking?'Проверяем обновления…':statusInfo.ready?'Обновления загружены':'Модули актуальны')
+ const timing=[lastCheck?'Проверено '+clockLabel(lastCheck):'',nextCheck?'Следующая проверка в '+clockLabel(nextCheck):''].filter(Boolean).join(' / ')
+ return `<div class="between"><strong role="status">${escapeText(title)}</strong><button onclick="refresh()" ${checking||statusInfo.busy?'disabled':''}>Проверить</button></div>
+ ${transfer?`<progress aria-label="Загрузка файлов" max="${transfer.total}" value="${transfer.done}"></progress>`:''}
+ <small>${timing}</small>${statusInfo.ready?'<small>Новая версия применится при выходе на главный экран.</small>':''}`
+}
+function updateLabels(){
+ const panel=document.querySelector('.updatePanel')
+ if(!panel)return
+ panel.innerHTML=updatePanel()
+ document.querySelectorAll('[data-updated]').forEach(el=>{
+  const id=el.dataset.updated
+  const stamp=active.updated?.[id]
+  el.textContent=transfer?.ids.includes(id)?'Обновляется…':stamp?'Обновлено '+clockLabel(stamp):''
+ })
+}
+function schedule(delay){
+ clearTimeout(checkTimer)
+ nextCheck=Date.now()+delay
+ checkTimer=setTimeout(refresh,delay)
+ updateLabels()
+}
+function applyAtHome(){
+ if(statusInfo.ready&&document.querySelector('main > .selector')&&!document.querySelector('dialog[open]'))location.reload()
+}
 function note(text){
  statusInfo.text=text
  document.querySelectorAll('.packNote').forEach(el=>el.textContent=text)
@@ -56,42 +91,57 @@ function note(text){
 async function changePack(id,remove=false){
  if(statusInfo.busy)return
  const spec=directory.find(d=>d.id===id)
-
  statusInfo.busy=true
+ updateLabels()
  document.querySelectorAll('.moduleRow button').forEach(b=>b.disabled=true)
  try{
   await navigator.locks.request('botayu-pack-write',async()=>{
    const saved=await packStore()
    if(saved?.manifest?.sig!==active?.manifest?.sig||JSON.stringify(saved?.ids)!==JSON.stringify(active?.ids)){
-    note('Загрузки изменились в другой вкладке. Откройте приложение заново.')
+    checkError='Загрузки изменились в другой вкладке. Обновите страницу.';note(checkError)
     return
    }
    const next=remove?installed.filter(x=>x!==id):id?[...new Set([...installed,id])]:installed
    const manifest=remove?active.manifest:pack.manifest
    const catalog=await verifyPack(manifest)
-   const data={}
-   for(const name of required(catalog,next)){
+   const data={},updated={...saved?.updated}
+   if(remove)delete updated[id]
+   const files=required(catalog,next)
+   const missing=files.filter(name=>!saved?.data[catalog.files[name].hash])
+   const affected=next.filter(key=>required(catalog,[key]).some(name=>missing.includes(name)))
+   if(missing.length){
+    transfer={ids:affected,done:0,total:missing.length,title:spec?'Загружаем '+spec.name:'Обновляем модули…'}
+    updateLabels()
+   }
+   for(const name of files){
     const {hash}=catalog.files[name]
     if(saved?.data[hash])data[hash]=await verifiedFile(new Response(saved.data[hash]),hash)
     else{
-     note('Загружаем '+(spec?.name||'обновления')+'…')
+     const target=catalog.modules.find(m=>next.includes(m.id)&&m.files.includes(name))
+     transfer.title='Загружаем '+(target?.name||'общие файлы')+' ('+(transfer.done+1)+' из '+transfer.total+')'
+     note(transfer.title);updateLabels()
      data[hash]=await download(name+'.js',res=>verifiedFile(res,hash))
+     transfer.done++;updateLabels()
     }
    }
-   const updated={manifest,ids:next,data}
-   await packStore(next.length?updated:null)
-   active=updated
+   for(const key of affected)updated[key]=Date.now()
+   const snapshot={manifest,ids:next,data,updated}
+   await packStore(next.length?snapshot:null)
+   active=snapshot
    if(id){
     if(!remove)sessionStorage.openPack=id
     else sessionStorage.showDownloads='1'
     location.reload()
    }else{
-    statusInfo.ready=catalog.revision
-    note('Обновлено. Новая версия откроется при возврате на главный экран.')
+    if(missing.length||statusInfo.ready)statusInfo.ready=catalog.revision
+    note('')
+    applyAtHome()
    }
   })
- }catch(e){note('Изменения не сохранены. '+e.message)}
- finally{statusInfo.busy=false;document.querySelectorAll('.moduleRow button').forEach(b=>b.disabled=false)}
+ }catch(e){
+  checkError='Изменения не сохранены. '+e.message
+  note(checkError)
+ }finally{transfer=null;statusInfo.busy=false;updateLabels();document.querySelectorAll('.moduleRow button').forEach(b=>b.disabled=false)}
 }
 function sizeText(n){return n<1048576?Math.ceil(n/1024)+' КБ':(n/1048576).toFixed(1)+' МБ'}
 const packSymbols={
@@ -118,7 +168,7 @@ function moduleList(manage){
   return `<div class="moduleRow${!manage&&d.id===current?' chosen':''}">
    <button class="moduleOpen${d.name.length>16?' longName':''}" aria-label="${d.name}" aria-description="${ready?'Открыть':'Скачать'} ${label}" onclick="${action}">
     <i class="c${color}">${packGlyph(d)}</i>
-    <span><b>${d.name}</b><small>${label}</small></span>
+    <span><b>${d.name}</b><small>${label}</small>${manage&&ready?`<small data-updated="${d.id}">${transfer?.ids.includes(d.id)?'Обновляется…':active.updated?.[d.id]?'Обновлено '+clockLabel(active.updated[d.id]):''}</small>`:''}</span>
     ${manage&&ready?'':packGlyph(!ready?'down':d.id===current?'check':'open')}
    </button>
    ${manage&&ready?`<button class="remove" aria-label="Удалить ${d.name}" onclick="removePrompt('${d.id}')">${packGlyph('trash')}</button>`:''}
@@ -132,7 +182,7 @@ function moduleList(manage){
  const bytes=Object.values(active.data).reduce((sum,a)=>sum+a.byteLength,0)
  return `<section class="packManager">
  <div class="packSummary"><div><small>На устройстве</small><strong>${sizeText(bytes)}</strong></div><img src="art.svg" alt=""></div>
- ${status}${[true,false].map(ready=>{
+ <section class="updatePanel">${updatePanel()}</section>${[true,false].map(ready=>{
    const rows=directory.filter(d=>hasPack(d.id)===ready)
    return rows.length?`<h2>${ready?'Скачано':'Можно скачать'} <small>${rows.length}</small></h2><div class="packRows">${rows.map(item).join('')}</div>`:''
  }).join('')}</section>`
@@ -163,19 +213,40 @@ function emptyView(){
  if(!directory.length)note(statusInfo.text)
 }
 async function refresh(){
- if(statusInfo.busy)return
+ if(checking)return
+ if(statusInfo.busy){schedule(10000);return}
+ checking=true;checkError='';nextCheck=0
+ clearTimeout(checkTimer)
+ updateLabels()
  fetch(site+'/version.json',{cache:'no-store'}).then(r=>r.json()).then(v=>statusInfo.core=v).catch(()=>{})
  try{
   const fresh=await download('manifest-v4.json',async res=>{
    const manifest=await res.json()
    return {...await verifyPack(manifest),manifest}
   })
-  if(pack&&fresh.revision<pack.revision)return
+  if(statusInfo.busy)return
+  if(pack&&fresh.revision<pack.revision)throw Error('Старый каталог')
+  lastCheck=Date.now()
+  try{localStorage.setItem('moduleCheck',String(lastCheck))}catch{}
   pack=fresh;directory=pack.modules
   note('')
   if(!installed.length)emptyView()
-  else if(pack.revision>statusInfo.started&&!statusInfo.ready)await changePack()
- }catch{note('Нет связи с каталогом.');if(!directory.length)document.querySelector('.welcome').insertAdjacentHTML('beforeend','<button class="row" onclick="location.reload()">Повторить</button>')}
+  else if(pack.revision>JSON.parse(active.manifest.body).revision){
+   await changePack()
+   if(!checkError&&document.querySelector('.packManager')&&!document.querySelector('dialog[open]')){
+    const y=scrollY
+    updates()
+    scrollTo(0,y)
+   }
+  }
+ }catch{
+  checkError='Не удалось проверить обновления'
+  note(checkError)
+  if(!directory.length&&!document.querySelector('.welcome .row'))document.querySelector('.welcome').insertAdjacentHTML('beforeend','<button class="row" onclick="refresh()">Повторить</button>')
+ }finally{
+  checking=false
+  schedule(checkError?retryAfter:checkEvery)
+ }
 }
 async function boot(){
  if(location.origin===site&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(console.warn)
@@ -207,7 +278,11 @@ async function boot(){
  }
  delete sessionStorage.openPack;delete sessionStorage.showDownloads
  refresh()
- setInterval(refresh,900000)
+ window.addEventListener('online',refresh)
+ document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&Date.now()>=nextCheck)refresh()
+ })
+ document.addEventListener('close',applyAtHome,true)
 }
 boot().catch(err=>{
  console.warn(err)

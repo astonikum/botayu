@@ -115,6 +115,7 @@ function rememberScreen(){
  const nodes=[...main.children], y=scrollY, parent=previousScreen
  previousScreen=()=>{
   main.replaceChildren(...nodes)
+  if(statusInfo.ready&&main.querySelector(":scope > .selector"))return home()
   previousScreen=parent
   scrollTo(0,y)
  }

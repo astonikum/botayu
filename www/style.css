@@ -315,3 +315,9 @@ dialog .topicGrid{margin-top:.75rem}
 dialog .topicGrid .card{color:#252525;min-height:110px;padding:.8rem}
 dialog .topicGrid .card[aria-current]{box-shadow:inset 0 0 0 2px currentColor}
 .topicGrid .card b.longTopic{font-size:min(.94rem,3.54vw);hyphens:auto}
+.updatePanel{margin:.8rem 0 1.4rem;padding:.7rem 1rem 1rem;background:var(--panel);border-radius:20px}
+.updatePanel strong{line-height:1.25}
+.updatePanel button{padding:0 .7rem;font-size:.84rem;min-height:40px}
+.updatePanel button:disabled{opacity:.55}
+.updatePanel small{display:block;margin-top:.35rem}
+[data-updated]:empty{display:none}

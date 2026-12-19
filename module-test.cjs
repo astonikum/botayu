@@ -18,12 +18,13 @@ module.exports={local}
 if(require.main===module)(async()=>{
  const b=await webkit.launch()
  try{
- for(const {id,files} of require('./modules/catalog.json')){
+ for(const {id,files,group} of require('./modules/catalog.json')){
   const p=await b.newPage({serviceWorkers:'block'})
   p.setDefaultTimeout(12000)
   p.on('pageerror',e=>console.log(id,e.message))
   const req=await local(p)
   assert(!req.some(x=>x.startsWith('modules/')&&x.endsWith('.js')))
+  await p.getByRole('button',{name:group,exact:true}).click()
   await p.locator(`[onclick="changePack('${id}')"]`).click()
   await p.waitForSelector(id==='problems'?'#lookup':'.grid')
   assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3)),['base',...files,'registry','studio','app'])
@@ -36,8 +37,9 @@ if(require.main===module)(async()=>{
    }
   },id)
   await p.evaluate(()=>updates())
-  p.once('dialog',d=>d.accept())
+
   await p.locator('.remove').click()
+  await p.locator('.erase').click()
   await p.waitForSelector('h1')
   assert.deepEqual(await p.evaluate(async()=>Object.keys((await packStore()).data)),[])
   await p.close()

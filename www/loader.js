@@ -56,7 +56,7 @@ function note(text){
 async function changePack(id,remove=false){
  if(statusInfo.busy)return
  const spec=directory.find(d=>d.id===id)
- if(remove&&!confirm('Удалить «'+spec.name+'» с устройства? Статистика и черновики сохранятся.'))return
+
  statusInfo.busy=true
  document.querySelectorAll('.moduleRow button').forEach(b=>b.disabled=true)
  try{
@@ -74,7 +74,7 @@ async function changePack(id,remove=false){
     const {hash}=catalog.files[name]
     if(saved?.data[hash])data[hash]=await verifiedFile(new Response(saved.data[hash]),hash)
     else{
-     note('Загрузка / '+(spec?.name||'Обновления')+'…')
+     note('Загружаем '+(spec?.name||'обновления')+'…')
      data[hash]=await download(name+'.js',res=>verifiedFile(res,hash))
     }
    }
@@ -94,17 +94,67 @@ async function changePack(id,remove=false){
  finally{statusInfo.busy=false;document.querySelectorAll('.moduleRow button').forEach(b=>b.disabled=false)}
 }
 function sizeText(n){return n<1048576?Math.ceil(n/1024)+' КБ':(n/1048576).toFixed(1)+' МБ'}
+const packSymbols={
+ ru:'M17 20V4h-6a5 5 0 0 0 0 10h6m-6 0-5 6',
+ math:'M3 13h3l3 7 5-16h8M15 12l6 6m0-6-6 6',
+ it:'M3 4h18v13H3zM8 21h8m-4-4v4M7 8l3 2-3 2m6 0h4',
+ physics:'M12 12h.1M4 4c5-5 21 11 16 16S-1 9 4 4Zm16 0c-5-5-21 11-16 16S25 9 20 4Z',
+ olcode:'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+ robot:'M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2Zm7 0V3m-2 0h4m-6 9v2m8-2v2m-6 3h4',
+ excel:'M3 4h18v16H3zM3 9h18M3 14h18M10 4v16',
+ problems:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+ down:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+ check:'M4 12l5 5 11-11',open:'M9 5l7 7-7 7',
+ trash:'M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7'
+}
+function packGlyph(id){
+ const type=({olmath:'math',olphys:'physics',coding:'olcode'})[id]||id
+ return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(packSymbols[type]||packSymbols.problems)+'"/></svg>'
+}
 function moduleList(manage){
- let group=''
- return '<small class="packNote" role="status"></small>'+directory.map(d=>{
+ const groups=[...new Set(directory.map(d=>d.group))]
+ const current=installed.length&&typeof subject==='string'?subject:''
+ const selected=directory.find(d=>d.id===current)?.group||groups[0]
+ const status='<small class="packNote" role="status"></small>'
+ function item(d){
   const ready=hasPack(d.id)
   const names=ready?d.files:required(pack,[d.id]).filter(f=>!active?.data[pack.files[f].hash])
   const bytes=names.reduce((n,f)=>n+pack.files[f].size,0)
-  const heading=d.group!==group?'<h3>'+d.group+'</h3>':''
-  group=d.group
   const action=ready?"openModule('"+d.id+"')":"changePack('"+d.id+"')"
-  return heading+'<div class="moduleRow"><button aria-label="'+d.name+'" onclick="'+action+'"><b>'+d.name+'</b><small>'+(ready?'Открыть':'↓ Скачать')+' / '+sizeText(bytes)+'</small></button>'+(manage&&ready?'<button class="remove" onclick="changePack(\''+d.id+'\',true)">Удалить</button>':'')+'</div>'
- }).join('')
+  const color=({ru:0,math:1,it:3,physics:2,olmath:1,olphys:2,olcode:3,robot:4,coding:3,excel:1,problems:0})[d.id]??5
+  const label=manage?d.group+' / '+sizeText(bytes):ready?(d.id===current?'Выбрано':'На устройстве'):sizeText(bytes)
+  return `<div class="moduleRow${!manage&&d.id===current?' chosen':''}">
+   <button class="moduleOpen" aria-label="${d.name}" aria-description="${ready?'Открыть':'Скачать'} ${label}" onclick="${action}">
+    <i class="c${color}">${packGlyph(d.id)}</i>
+    <span><b>${d.name}</b><small>${label}</small></span>
+    ${manage&&ready?'':packGlyph(!ready?'down':d.id===current?'check':'open')}
+   </button>
+   ${manage&&ready?`<button class="remove" aria-label="Удалить ${d.name}" onclick="removePrompt('${d.id}')">${packGlyph('trash')}</button>`:''}
+  </div>`
+ }
+ if(!manage){
+  if(!groups.length)return status
+  return `<section class="packPicker"><div class="packTabs">${groups.map((g,i)=>`<button aria-pressed="${g===selected}" onclick="pickGroup(this,${i})">${g}</button>`).join('')}</div>
+  ${groups.map(g=>`<div class="packTiles" ${g===selected?'':'hidden'}>${directory.filter(d=>d.group===g).sort((a,b)=>Number(a.id==='coding')-Number(b.id==='coding')).map(item).join('')}</div>`).join('')}${status}</section>`
+ }
+ const bytes=Object.values(active.data).reduce((sum,a)=>sum+a.byteLength,0)
+ return `<section class="packManager">
+ <div class="packSummary"><div><small>На устройстве</small><strong>${sizeText(bytes)}</strong></div><img src="art.svg" alt=""></div>
+ ${status}${[true,false].map(ready=>{
+   const rows=directory.filter(d=>hasPack(d.id)===ready)
+   return rows.length?`<h2>${ready?'Скачано':'Можно скачать'} <small>${rows.length}</small></h2><div class="packRows">${rows.map(item).join('')}</div>`:''
+ }).join('')}</section>`
+}
+function pickGroup(btn,index){
+ const root=btn.closest('.packPicker')
+ root.querySelectorAll('.packTabs button').forEach(b=>b.setAttribute('aria-pressed',btn===b))
+ root.querySelectorAll('.packTiles').forEach((el,i)=>el.hidden=i!==index)
+}
+function removePrompt(id){
+ const d=directory.find(d=>d.id===id)
+ const modal=document.querySelector('dialog')
+ modal.innerHTML=`<h2 autofocus tabindex="-1">Удалить «${d.name}»?</h2><small>${d.group}</small><p>Статистика и черновики сохранятся. Модуль можно скачать заново.</p><div class="actions"><button onclick="this.closest('dialog').close()">Отмена</button><button class="erase" onclick="this.closest('dialog').close();changePack('${id}',true)">Удалить</button></div>`
+ modal.showModal()
 }
 function openModule(id){
  if(!hasPack(id))return changePack(id)
@@ -113,8 +163,11 @@ function openModule(id){
 }
 function emptyView(){
  const el=document.querySelector('main')
- el.innerHTML='<header><span></span><strong>Ботаю</strong></header><h1>Загрузки</h1><p>Выберите предмет. Задания и теория сохранятся на устройстве.</p>'+moduleList(true)+'<button class="row" onclick="location.reload()">Обновить каталог</button>'
- note(statusInfo.text)
+ el.innerHTML=`<header><span></span><strong>Ботаю</strong></header>
+ <section class="welcome"><img src="art.svg" alt=""><h1>Что будем учить?</h1>
+ <p>Выберите предмет, чтобы скачать задания и теорию для занятий без интернета.</p>
+ ${moduleList(false)}</section>`
+ if(!directory.length)note(statusInfo.text)
 }
 async function refresh(){
  if(statusInfo.busy)return
@@ -126,10 +179,10 @@ async function refresh(){
   })
   if(pack&&fresh.revision<pack.revision)return
   pack=fresh;directory=pack.modules
-  note('Модули обновляются автоматически')
+  note('')
   if(!installed.length)emptyView()
   else if(pack.revision>statusInfo.started&&!statusInfo.ready)await changePack()
- }catch{note('Нет связи с каталогом. Скачанные предметы доступны офлайн.')}
+ }catch{note('Нет связи с каталогом.');if(!directory.length)document.querySelector('.welcome').insertAdjacentHTML('beforeend','<button class="row" onclick="location.reload()">Повторить</button>')}
 }
 async function boot(){
  if(location.origin===site&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(console.warn)

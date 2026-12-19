@@ -16,6 +16,9 @@ async function local(page){
 }
 module.exports={local}
 if(require.main===module)(async()=>{
+ const config=require('./src-tauri/tauri.conf.json')
+ const dist='src-tauri/'+config.build.frontendDist
+ assert.deepEqual(fs.readdirSync(dist).filter(f=>!f.startsWith('.')).sort(),['art.svg','index.html','loader.js','style.css','sw.js','version.json'])
  const b=await webkit.launch()
  try{
  for(const {id,files,group} of require('./modules/catalog.json')){
@@ -23,6 +26,7 @@ if(require.main===module)(async()=>{
   p.setDefaultTimeout(12000)
   p.on('pageerror',e=>console.log(id,e.message))
   const req=await local(p)
+  assert.equal(await p.evaluate(async()=>await packStore()),undefined)
   assert(!req.some(x=>x.startsWith('modules/')&&x.endsWith('.js')))
   await p.getByRole('button',{name:group,exact:true}).click()
   await p.locator(`[onclick="changePack('${id}')"]`).click()
@@ -36,6 +40,22 @@ if(require.main===module)(async()=>{
     home()
    }
   },id)
+  if(id==='olcode'){
+   await p.evaluate(()=>problemBank('',true))
+   assert.match(await p.locator('#count').innerText(),/31$/)
+   await p.evaluate(()=>{home();openTopic(0)})
+   assert(!req.includes('modules/problems.js'))
+   await p.locator('.install').click()
+   await p.waitForSelector('#lookup')
+   assert(await p.evaluate(()=>{
+    const [label,count]=olympiadTopics()[0]
+    return document.querySelector('#category').textContent===label&&document.querySelector('#count').textContent.endsWith(String(count))
+   }))
+   await p.evaluate(()=>updates())
+   await p.locator('[aria-label="Удалить Архив задач"]').click()
+   await p.locator('.erase').click()
+   await p.waitForFunction(()=>typeof installed!=='undefined'&&installed.length===1&&document.querySelector('.remove'))
+  }
   await p.evaluate(()=>updates())
 
   await p.locator('.remove').click()

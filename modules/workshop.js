@@ -1,4 +1,14 @@
 const problemTags={'dp':'Динамическое программирование','graphs':'Графы','greedy':'Жадные алгоритмы','trees':'Деревья','math':'Математика','implementation':'Реализация','binary search':'Двоичный поиск','sortings':'Сортировки','strings':'Строки','brute force':'Перебор','two pointers':'Два указателя','data structures':'Структуры данных','geometry':'Геометрия','number theory':'Теория чисел','bitmasks':'Битовые маски','combinatorics':'Комбинаторика','shortest paths':'Кратчайшие пути','dfs and similar':'Обходы графа','games':'Игры','constructive algorithms':'Конструктивные алгоритмы','probabilities':'Вероятности','hashing':'Хеширование','flows':'Потоки','matrices':'Матрицы','interactive':'Интерактивные'}
+Object.assign(problemTags,{
+ 'Теория графов':'Графы','Бинарный поиск':'Двоичный поиск','Жадный алгоритм':'Жадные алгоритмы',
+ 'Разбор строк':'Строки','Рекурсия, перебор':'Перебор','Сортировка и последовательности':'Сортировки',
+ 'dsu':'Система непересекающихся множеств','graph matchings':'Паросочетания','divide and conquer':'Разделяй и властвуй',
+ 'meet-in-the-middle':'Встреча посередине','fft':'Преобразование Фурье','communication':'Обмен данными',
+ 'expression parsing':'Разбор выражений','ternary search':'Тернарный поиск','schedules':'Расписания',
+ 'string suffix structures':'Суффиксные структуры','*special':'Специальные задачи','chinese remainder theorem':'Китайская теорема об остатках',
+ Beginner:'AtCoder Beginner',Regular:'AtCoder Regular',Grand:'AtCoder Grand',Heuristic:'AtCoder Heuristic',
+ 'Другие турниры':'Другие турниры AtCoder'
+})
 const problemTag=s=>problemTags[s]||s
 function problemLink([origin,id]){
  const [contest,key]=id.split('/').map(encodeURIComponent)
@@ -6,12 +16,18 @@ function problemLink([origin,id]){
  if(origin==='Codeforces')return 'https://codeforces.com/problemset/problem/'+contest+'/'+key
  return 'https://atcoder.jp/contests/'+contest+'/tasks/'+key
 }
-function problemBank(){
+function problemBank(initial='',localOnly=false){
+ const index=hasPack('problems')?problemIndex:olIndex.local
+ if(sessionStorage.openPack==='problems'&&sessionStorage.problemTopic){
+  initial=sessionStorage.problemTopic
+  delete sessionStorage.problemTopic
+ }
+
  page('Архив задач',`<div class="wrap" id="sources">${['Все','ACMP','Codeforces','AtCoder'].map(s=>'<button>'+s+'</button>').join('')}</div>
  <label class="localOnly"><input type="checkbox" id="localOnly"> С условием в приложении</label>
  <input id="lookup" type="search" aria-label="Поиск задач" placeholder="Название или номер">
  <div class="between"><button id="category">Все категории</button><button id="random">Случайная</button></div>
- <p id="count"></p><small>Оригиналы открываются на площадках. Поиск, редактор и 31 учебная версия доступны офлайн.</small><section id="problems"></section>`)
+ <p id="count"></p><small>Оригиналы открываются на площадках. Поиск, редактор и ${Object.keys(practiceNotes).length} учебная версия доступны офлайн.</small><section id="problems"></section>`)
  const categories=main.querySelector('#category'),list=main.querySelector('#problems'),input=main.querySelector('#lookup'),sources=main.querySelectorAll('#sources button')
  let rows,filtered,tag='',pos
  function show(){
@@ -33,7 +49,7 @@ function problemBank(){
  function filter(){
   const needle=norm(input.value)
   const local=main.querySelector('#localOnly').checked
-  filtered=rows.filter(([origin,id,name,tags])=>(!local||Object.hasOwn(practiceNotes,id))&&(!tag||tags.includes(tag))&&(!needle||norm(origin+id.replace('/','')+name+tags.map(problemTag).join()).includes(needle)))
+  filtered=rows.filter(([origin,id,name,tags])=>(!local||Object.hasOwn(practiceNotes,id))&&(!tag||tags.some(t=>problemTag(t)===tag))&&(!needle||norm(origin+id.replace('/','')+name+tags.map(problemTag).join()).includes(needle)))
   main.querySelector('#count').textContent='Найдено задач: '+filtered.length
   main.querySelector('#random').disabled=!filtered.length
   if(needle)filtered.sort((a,b)=>Number(norm(b[1].replace('/',''))===needle)-Number(norm(a[1].replace('/',''))===needle))
@@ -41,12 +57,15 @@ function problemBank(){
  }
  sources.forEach((b,i)=>b.onclick=()=>{
   for(const s of sources)s.setAttribute('aria-pressed',s===b)
-  rows=i?problemIndex.filter(x=>x[0]===b.textContent):problemIndex
-  tag='';categories.textContent='Все категории';filter()
+  rows=i?index.filter(x=>x[0]===b.textContent):index
+  if(initial)tag=initial
+  initial=''
+  if(tag&&!rows.some(r=>r[3].some(t=>problemTag(t)===tag)))tag=''
+  categories.textContent=tag||'Все категории';filter()
  })
  categories.onclick=()=>{
   dialog.innerHTML='<div class="between"><h2>Категории</h2>'+button('Закрыть','dialog.close()')+'</div>'
-  for(const t of ['',...new Set(rows.flatMap(r=>r[3]))].sort((a,b)=>problemTag(a).localeCompare(problemTag(b),'ru'))){
+  for(const t of ['',...new Set(rows.flatMap(r=>r[3].map(problemTag)))].sort((a,b)=>problemTag(a).localeCompare(problemTag(b),'ru'))){
    const b=document.createElement('button')
    b.className='row';b.textContent=problemTag(t)||'Все категории'
    b.onclick=()=>{tag=t;categories.textContent=b.textContent;dialog.close();filter()}
@@ -57,6 +76,8 @@ function problemBank(){
  main.querySelector('#localOnly').onchange=filter
  input.oninput=filter
  main.querySelector('#random').onclick=()=>openProblem(pick(filtered))
+ main.querySelector('#localOnly').checked=localOnly
+ if(!hasPack('problems'))main.querySelector('.localOnly').style.display='none'
  sources[0].click()
 }
 function openProblem(row){

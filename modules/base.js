@@ -43,7 +43,7 @@ function practiceDeck(course,n,variant){
 function practiceQuestion(subject,n,mode){
  const [, ,rule,make]=courses[subject][n-1]
  const q=make()
- const hint=subject==='math'?'ЕГЭ № '+n+' / Часть '+(n<=12?1:2):subject==='it'?'ЕГЭ № '+n:subject==='code'?(ui.lang||'Python'):'Excel'
+ const hint=subject==='math'?'ЕГЭ № '+n+'  Часть '+(n<=12?1:2):subject==='it'?'ЕГЭ № '+n:subject==='code'?(ui.lang||'Python'):'Excel'
  if(q.full&&mode!=='easy'){
   return {n,hint,p:q.full,a:q.summary,r:q.r,extended:true}
  }
@@ -115,7 +115,7 @@ function newQuestion(n){
   }
   if(!deck.length)deck=single?[single]:russianSet(n)
   const q=deck.pop()
-  if(q.essay)return {n:27,p:markup(q),a:'Сверьте сочинение с критериями',r:topics[27][2]+' Проверьте логику, орфографию, пунктуацию и речевые повторы.',extended:true,hint:'ЕГЭ / 27'}
+  if(q.essay)return {n:27,p:markup(q),a:'Сверьте сочинение с критериями',r:topics[27][2]+' Проверьте логику, орфографию, пунктуацию и речевые повторы.',extended:true,hint:'ЕГЭ № 27'}
   return q.custom||exam(q)
  }
  if(subject==='coding'){
@@ -164,7 +164,7 @@ function article(n){
   const q=courses[subject][n-1][3]()
   return `<h3>Пример ${i+1}</h3>${q.full||(q.fix?q.p.split('<p>')[0]+q.p.slice(q.p.indexOf('<pre>')):q.p)}<details><summary>Ход решения</summary><p>${escapeText(q.r)}</p><b>${escapeText(q.summary||q.a)}</b></details>`
  }).join('')
- page('Теория',`<article class="lesson"><small>${subjects[subject]} / ${n}</small><h1>${titleOf(n)}</h1><div class="key">${escapeText(rule)}</div>
+ page('Теория',`<article class="lesson"><small>${subjects[subject]}  Тема ${n}</small><h1>${titleOf(n)}</h1><div class="key">${escapeText(rule)}</div>
  <h2>Как рассуждать</h2><div class="steps">${steps.map(x=>'<b>'+x+'</b>').join(icon('arrow'))}</div>
  <p>${escapeText(method||rule)}</p><div class="warn"><b>Где легко ошибиться</b><p>${escapeText(trap)}</p></div>
  <h2>Разбор на примере</h2>${examples}

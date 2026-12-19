@@ -37,7 +37,7 @@ function updates(){
  const url=info?.[/Android/.test(navigator.userAgent)?'android':'mac']
  page('Загрузки',`${moduleList(true)}
 
- <h2>Ботаю / ${coreVersion}</h2><p>Обновляются только скачанные модули. Удаление сохраняет статистику и черновики.</p>
+ <h2>Ботаю ${coreVersion}</h2><p>Обновляются только скачанные модули. Удаление сохраняет статистику и черновики.</p>
  ${web?`<button class="primary" onclick="location.reload()">Обновить веб-версию</button>`:url&&/^https:\/\/31\.76\.27\.247\/releases\/[a-zA-Z0-9._-]+$/.test(url)&&info.version!==coreVersion?`<a class="row" href="${url}">Обновить приложение</a>`:'<small>Нет доступной сборки</small>'}`)
 }
 async function request(path,data,auth=session){
@@ -128,14 +128,14 @@ function charts(){
  const overview=Object.entries(subjects).map(([id,name])=>{
   const rows=Object.values((id==='ru'?ui:ui[id])?.stats||{})
   const n=sum(rows.map(s=>s.total))
-  return n?`<div class="row"><label>${regional[id]?'Олимпиады / ':''}${name}</label><b>${sum(rows.map(s=>s.right))} / ${n}</b></div>`:''
+  return n?`<div class="row"><label>${regional[id]?'Олимпиады  ':''}${name}</label><b>${sum(rows.map(s=>s.right))} из ${n}</b></div>`:''
  }).join('')
  const stats=Object.entries(progress().stats),total=sum(stats.map(([,s])=>s.total)),ok=sum(stats.map(([,s])=>s.right)),pct=total?Math.round(100*ok/total):0
  const week=range(7).map(i=>{const d=new Date(Date.now()-(6-i)*86400000);return [d.toLocaleDateString('ru',{weekday:'short',timeZone:session?'Europe/Moscow':undefined}),...(ui.days?.[dayKey(d)]||[0,0])]})
  const peak=Math.max(1,...week.map(d=>d[1]))
- document.querySelector('#charts').innerHTML=`<h2>${subjects[subject]}</h2><section class="panel between"><div class="ring" style="--pct:${pct}%"><b>${pct}%</b></div><div><b>${ok} из ${total} верно</b><p>Лучшая серия / ${progress().best||0}</p><small>С первой попытки</small></div></section>
- <h2>Все предметы / неделя</h2><section class="panel"><div class="bars">${week.map(([d,t,r])=>`<div><small>${t}</small><div style="height:${80*t/peak}px"><i style="height:${t?r*100/t:0}%"></i></div>${d}</div>`).join('')}</div><small>Зелёный — верно / персиковый — ошибки</small></section>
- ${stats.filter(([,s])=>s.total).map(([n,s])=>`<div class="row"><label>${titleOf(n)}<progress value="${s.right}" max="${s.total}"></progress></label>${s.right}/${s.total}</div>`).join('')}
+ document.querySelector('#charts').innerHTML=`<h2>${subjects[subject]}</h2><section class="panel between"><div class="ring" style="--pct:${pct}%"><b>${pct}%</b></div><div><b>${ok} из ${total} верно</b><p>Лучшая серия ${progress().best||0}</p><small>С первой попытки</small></div></section>
+ <h2>Все предметы за неделю</h2><section class="panel"><div class="bars">${week.map(([d,t,r])=>`<div><small>${t}</small><div style="height:${80*t/peak}px"><i style="height:${t?r*100/t:0}%"></i></div>${d}</div>`).join('')}</div><small>Зелёным отмечены верные ответы, персиковым выделены ошибки</small></section>
+ ${stats.filter(([,s])=>s.total).map(([n,s])=>`<div class="row"><label>${titleOf(n)}<progress value="${s.right}" max="${s.total}"></progress></label>${s.right} из ${s.total}</div>`).join('')}
  ${overview?'<h2>По предметам</h2>'+overview:''}`
 }
 function login(register){
@@ -168,7 +168,7 @@ function leaders(){
  let selected
  for(const [id,name] of Object.entries({'':'Все',...subjects})){
   const b=document.createElement('button')
-  b.textContent=(regional[id]?'Олимпиады / ':'')+name
+  b.textContent=(regional[id]?'Олимпиады  ':'')+name
   filters.append(b)
   b.onclick=async()=>{
    selected=id
@@ -184,9 +184,9 @@ function leaders(){
 }
 function theory(){
  const ru=subject==='ru'
- page('Теория',`${subject==='coding'?libraryButton():''}${ru?`<button class="row" onclick="rememberScreen();catalog()">Банк ФИПИ / ${bank.length} ${icon('arrow')}</button>
+ page('Теория',`${subject==='coding'?libraryButton():''}${ru?`<button class="row" onclick="rememberScreen();catalog()">Банк ФИПИ <small>${bank.length}</small> ${icon('arrow')}</button>
  <details><summary>Словарь ударений</summary>${stress.join(', ')}</details><details><summary>Паронимы</summary>${drills[5].map(x=>'<p>'+x[3]+'</p>').join('')}</details>
- <details><summary>Словарные слова</summary>Абонемент / академия / апелляция / архитектура / балкон / винегрет / вокзал / горизонт / деликатный / директор / дисциплина / иждивенец / кампания / коллектив / компания / коридор / лаборатория / палисадник / привилегия / режиссёр / симпатия / территория / цитата / эксперимент</details>`:''}
+ <details><summary>Словарные слова</summary>Абонемент, академия, апелляция, архитектура, балкон, винегрет, вокзал, горизонт, деликатный, директор, дисциплина, иждивенец, кампания, коллектив, компания, коридор, лаборатория, палисадник, привилегия, режиссёр, симпатия, территория, цитата, эксперимент</details>`:''}
  <h2>${subjects[subject]}</h2>${range(courseSize(subject),1).map(n=>`<button class="row" onclick="rememberScreen();article(${n})">${topicIcon(subject,n)} ${n}. ${titleOf(n)} ${icon('arrow')}</button>`).join('')}`)
 }
 function libraryButton(){
@@ -438,7 +438,6 @@ function chat(){
  dialog.innerHTML=`<section class="mentor">
  <div class="between"><h2>${icon('Советник')} Советник</h2>${button('Закрыть','dialog.close()')}</div>
  <small>${q.archive?'Практикум':titleOf(q.n)}</small>
- <div class="wrap models"><button data-ai="glm">GLM-5.3</button><button data-ai="gemma">Gemma 4 31B</button></div>
  <div class="conversation">
  <div id="messages" role="log"></div></div>
  <small id="access" role="status"></small>
@@ -446,18 +445,13 @@ function chat(){
  <button class="icon" id="mic" aria-label="Удерживайте для диктовки">${icon('Микрофон')}</button>
  <button class="icon" id="send" aria-label="Отправить">${icon('arrow')}</button></div>
  <small class="micNote" role="status"></small>
- <small class="privacy">Удерживайте микрофон и отпустите для отправки. Текст и условие получат OpenRouter и выбранная модель. ИИ может ошибаться.</small>
+ <small class="privacy">Удерживайте микрофон и отпустите для отправки. Текст и условие получит DeepSeek V4 Flash через VibeCode. ИИ может ошибаться.</small>
  </section>`
  const find=s=>dialog.querySelector(s)
  const input=find('#message'),send=find('#send'),mic=find('#mic'),messages=find('#messages'),access=find('#access')
- const buttons=dialog.querySelectorAll('[data-ai]')
  const resize=()=>{input.style.height='auto';input.style.height=input.scrollHeight+'px'}
  const render=()=>{
   if(!input.isConnected||!dialog.open)return
-  for(const b of buttons){
-   b.setAttribute('aria-pressed',b.dataset.ai===(ui.model||'glm'))
-   b.disabled=!!state.busy
-  }
   messages.replaceChildren()
   function bubble(role,text){
    const el=document.createElement('p');el.className=role;el.textContent=text;messages.append(el)
@@ -467,7 +461,7 @@ function chat(){
   if(state.busy)bubble('notice','Обдумываю…')
   if(q?.extended&&state.passed){
    const next=document.createElement('button')
-   next.textContent='Решение принято. Продолжить →'
+   next.textContent='Решение принято. Продолжить'
    next.onclick=advanceAI;messages.append(next)
   }
   access.textContent=state.error||(!session?'Для отправки войдите в аккаунт Ботаю.':state.ready===false?'Ключ проекта ещё не настроен.':state.ready?'':'Проверяем доступ…')
@@ -479,14 +473,13 @@ function chat(){
  dialog.showModal()
  input.value=state.draft;resize()
  input.oninput=()=>{state.draft=input.value;resize()}
- for(const b of buttons)b.onclick=()=>{ui.model=b.dataset.ai;save();render()}
  render()
  if(session)request('models').then(({ready})=>{state.ready=ready;render()}).catch(()=>{access.textContent='Нет связи с советником.'})
  async function submit(raw,spoken=false){
   const text=raw.trim().slice(0,5000)
   if(!text||state.busy||!session||!state.ready)return
   const context='Задача '+question.slice(0,5500)+'\n'+(q.archive?'Условие и код ученика '+q.statement+'\n'+q.source:'Справочное решение '+q.r+' '+q.a)
-  const details=q.archive?'Практикум / '+ui.lang+' '+context:'Язык '+ui.lang+' / Предмет '+subjects[subject]+'\nТемы '+range(courseSize(subject),1).map(i=>i+' '+titleOf(i)).join(', ')+'\n'+context
+  const details=q.archive?'Практикум — '+ui.lang+' '+context:'Язык '+ui.lang+' — Предмет '+subjects[subject]+'\nТемы '+range(courseSize(subject),1).map(i=>i+' '+titleOf(i)).join(', ')+'\n'+context
   state.error=''
   state.busy=true
   state.turns.push({role:'user',content:text})
@@ -494,7 +487,7 @@ function chat(){
   render()
   try{
    const messages=state.turns.slice(-9).map(m=>({...m,content:m.content.slice(0,5000)}))
-   const {reply,verdict}=await request('chat',{model:ui.model||'glm',context:details.slice(0,10000),messages,grade:!!q?.extended})
+   const {reply,verdict}=await request('chat',{context:details.slice(0,10000),messages,grade:!!q?.extended})
    state.turns.push({role:'assistant',content:reply})
    if(q.extended)aiVerdict(q,verdict)
   }catch(err){
@@ -521,7 +514,7 @@ function priorities(){
   const days=s.last?(now-s.last)/86400000:60
   const missed=Math.max(0,(s.opened||0)-(s.finished||0))
   const drop=recent.length>=3?Math.max(0,accuracy-sum(recent)/recent.length):0
-  const reason=missed?'Не завершено: '+missed:!n?'Ещё не решали':drop>.15?'Снизилась точность':accuracy<.8?'Верно '+s.right+' из '+n:days>=7?'Давно не решали':n<4?'Мало попыток':'Закрепление'
+  const reason=missed?'Не завершено '+missed:!n?'Ещё не решали':drop>.15?'Снизилась точность':accuracy<.8?'Верно '+s.right+' из '+n:days>=7?'Давно не решали':n<4?'Мало попыток':'Закрепление'
   const score=Math.min(missed,3)*.65+drop*2+(1-accuracy)*1.6+Math.min(days,30)/40+1/(1+n)
   return {i,score,reason,recent:days<14&&n>0}
  }).sort((a,b)=>b.score-a.score)
@@ -535,7 +528,7 @@ function studyPlan(diagnose=false){
  dialog.innerHTML=`<div class="between"><h2>${test?'Диагностика':'Для меня'}</h2>${button('Закрыть','dialog.close()')}</div>
  <p>${test?'Проверим уровень по нескольким темам.':'Сначала незавершённые, сложные и редкие темы.'}</p>
  ${top.map(t=>`<p class="between"><b>${titleOf(t.i)}</b><small>${t.reason}</small></p>`).join('')}
- <button class="primary">Начать / ${list.length}</button>
+ <button class="primary">Начать (${list.length})</button>
  ${test?'':'<button class="row" onclick="studyPlan(true)">Пройти диагностику</button>'}`
  dialog.querySelector('.primary').onclick=()=>start(0,regional[subject]?'explain':'exam',list)
  if(!dialog.open)dialog.showModal()
@@ -581,7 +574,7 @@ function arcadeButtons(){
 function raceInfo(kind){
  const blitz=kind==='blitz'
  const best=progress()[kind]
- dialog.innerHTML='<div class="between"><h2>'+(blitz?'Блиц':'Спидран')+'</h2>'+button('Закрыть','dialog.close()')+'</div><p>'+(blitz?'Сколько верных ответов вы дадите за 60 секунд? Считаем первые попытки.':'Решите 10 карточек на время. После ошибки исправьте ответ, секундомер продолжит идти.')+'</p><small>'+subjects[subject]+(best?' / Рекорд '+(blitz?best:best+' с'):'')+'</small><button class="primary">Начать</button>'
+ dialog.innerHTML='<div class="between"><h2>'+(blitz?'Блиц':'Спидран')+'</h2>'+button('Закрыть','dialog.close()')+'</div><p>'+(blitz?'Сколько верных ответов вы дадите за 60 секунд? Считаем первые попытки.':'Решите 10 карточек на время. После ошибки исправьте ответ, секундомер продолжит идти.')+'</p><small>'+subjects[subject]+(best?'<br>Рекорд '+(blitz?best:best+' с'):'')+'</small><button class="primary">Начать</button>'
  dialog.querySelector('.primary').onclick=()=>beginRace(kind)
  dialog.showModal()
 }
@@ -613,7 +606,7 @@ function raceExpired(){
  const bar=main.querySelector('.race')
  if(bar){
   bar.firstChild.textContent=blitz?'Блиц':'Спидран'
-  bar.lastChild.textContent=blitz?correctCount+' верно / '+Math.ceil(60-elapsed/1000)+' с':solved+' из 10 / '+(elapsed/1000).toFixed(1)+' с'
+  bar.lastChild.textContent=blitz?correctCount+' верно  '+Math.ceil(60-elapsed/1000)+' с':solved+' из 10  '+(elapsed/1000).toFixed(1)+' с'
  }
  return false
 }

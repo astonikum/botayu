@@ -3,7 +3,7 @@ const programming=[
   const x=rnd(123,987),d=rnd(3,12)
   return output(`x = ${x}\nprint(x // ${d} + x % ${d})`,`int x = ${x};\ncout << x / ${d} + x % ${d};`,Math.floor(x/d)+x%d,`Частное равно ${Math.floor(x/d)}, остаток — ${x%d}. Сначала выполните деление и взятие остатка.`)
  }],
- ['Условия','if','В цепочке if / elif или if / else if выполняется только первая подходящая ветвь. Независимые if проверяются по очереди.',()=>{
+ ['Условия','if','В цепочке if…elif или if…else if выполняется только первая подходящая ветвь. Независимые if проверяются по очереди.',()=>{
   const x=rnd(4,21),y=x%2?x:x+3,k=rnd(8,18)
   return output(`x = ${x}\nif x % 2 == 0:\n    x += 3\nif x > ${k}:\n    x *= 2\nelse:\n    x -= 1\nprint(x)`,`int x = ${x};\nif (x % 2 == 0) x += 3;\nif (x > ${k}) x *= 2;\nelse x -= 1;\ncout << x;`,y>k?2*y:y-1,`После первой проверки x = ${y}. Условие x > ${k} ${y>k?'истинно':'ложно'}. Иначе относится ко второй проверке.`)
  }],
@@ -103,9 +103,9 @@ courses.coding=[...bugTopics.map(([name,rule],i)=>[name,'',rule,()=>bugQuestion(
 const references={
  Python:{
  'Базовые функции':['range(2, 8, 2) → 2, 4, 6','enumerate("ab", 1) → пары (1, "a"), (2, "b")','zip(a, b) останавливается по кратчайшему аргументу','sorted(a) создаёт новый список, a.sort() меняет исходный','divmod(17, 5) → (3, 2)','sum([2, 3]) → 5','any([]) → False, all([]) → True'],
- 'math / Целые числа':['isqrt(27) → 5 — точный целый корень вниз','gcd(12, 18) → 6 — НОД','lcm(12, 18) → 36 — НОК','factorial(5) → 120','comb(5, 2) → 10 — сочетания','perm(5, 2) → 20 — размещения'],
- 'math / Округление и точность':['floor(-1.2) → -2','ceil(-1.2) → -1','trunc(-1.9) → -1','fsum([1e16, 1, -1e16]) → 1.0','isclose(0.1 + 0.2, 0.3) → True','isfinite(inf) → False','Для окрестности нуля укажите abs_tol, например 1e-9'],
- 'math / Геометрия и степени':['hypot(3, 4) → 5.0','dist((0, 0), (3, 4)) → 5.0','radians(180) → π','degrees(pi / 2) → 90.0','sin, cos, tan принимают радианы','log2(8) → 3.0','sqrt(9) → 3.0','Для точной целой степени используйте ** вместо math.pow'],
+ 'math  Целые числа':['isqrt(27) → 5 — точный целый корень вниз','gcd(12, 18) → 6 — НОД','lcm(12, 18) → 36 — НОК','factorial(5) → 120','comb(5, 2) → 10 — сочетания','perm(5, 2) → 20 — размещения'],
+ 'math  Округление и точность':['floor(-1.2) → -2','ceil(-1.2) → -1','trunc(-1.9) → -1','fsum([1e16, 1, -1e16]) → 1.0','isclose(0.1 + 0.2, 0.3) → True','isfinite(inf) → False','Для окрестности нуля укажите abs_tol, например 1e-9'],
+ 'math  Геометрия и степени':['hypot(3, 4) → 5.0','dist((0, 0), (3, 4)) → 5.0','radians(180) → π','degrees(pi / 2) → 90.0','sin, cos, tan принимают радианы','log2(8) → 3.0','sqrt(9) → 3.0','Для точной целой степени используйте ** вместо math.pow'],
  'collections и itertools':['Counter("aba")["a"] → 2','deque.popleft() удаляет и возвращает первый элемент','list(accumulate([1, 2, 3])) → [1, 3, 6]','combinations(a, 2) перебирает пары позиций без повторений']},
  'C++':{
  'Базовые функции':['std::min(a,b) и std::max(a,b) сравнивают два значения','std::swap(a,b) меняет значения местами','std::getline(cin,s) читает строку до перевода строки','После cin >> n используйте getline(cin >> ws,s), если начальные пробелы не важны'],
@@ -114,5 +114,5 @@ const references={
  '<cmath>':['sqrt(9) → 3','hypot(3,4) → 5','floor(-1.2) → -2','ceil(-1.2) → -1','round(-1.5) → -2','pow может округлять. При возведении целых в квадрат учитывайте тип произведения.'],
  'Контейнеры':['vector.at(i) проверяет границы, оператор [] требует допустимый индекс','push_back(x) добавляет элемент в конец','map.count(x) проверяет наличие ключа без вставки','priority_queue.top() по умолчанию возвращает наибольший элемент']}}
 function library(){
- page('Справочник','<h1>'+ui.lang+'</h1><p>'+(ui.lang==='Python'?'Для примеров math используйте import math и префикс math. перед именем функции.':'Функции стандартной библиотеки приведены в пространстве имён std.')+'</p>'+Object.entries(references[ui.lang]).map(([name,lines])=>'<details><summary>'+escapeText(name)+'</summary>'+lines.map(x=>'<p>'+escapeText(x)+'</p>').join('')+'</details>').join(''))
+ page('Справочник','<h1>'+ui.lang+'</h1><p>'+(ui.lang==='Python'?'Для примеров math используйте import math и префикс math. перед именем функции.':'Функции стандартной библиотеки приведены в пространстве имён std.')+'</p>'+Object.entries(references[ui.lang]).map(([name,lines])=>'<details><summary>'+escapeText(name)+'</summary>'+lines.map(x=>'<p>'+escapeText(x).split(/ [→—] /).join('<br>')+'</p>').join('')+'</details>').join(''))
 }

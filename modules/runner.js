@@ -1,0 +1,93 @@
+// Only WASM receives student code. The worker exposes an in-memory filesystem and stdio.
+async function executeProgram(engine,{files,source,input,lang}){
+ const encode=s=>new TextEncoder().encode(s)
+ const decoder=new TextDecoder()
+ async function readBuffer(name){
+  const raw=atob(files[name])
+  const bytes=new Uint8Array(raw.length)
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Response(stream).arrayBuffer()
+ }
+ let output=''
+ function write(text){
+  if(output.length+text.length>64000)throw Error('Слишком много вывода')
+  output+=text
+ }
+ try{
+  if(lang==='Python'){
+   const {WASI,OpenFile,File,ConsoleStdout}=engine()
+   const out=new ConsoleStdout(bytes=>write(decoder.decode(bytes,{stream:true})))
+   const wasi=new WASI(['python','-B','-c',source],['PYTHONUTF8=1'],[new OpenFile(new File(encode(input))),out,out])
+   const {instance}=await WebAssembly.instantiate(await readBuffer('python.wasm'),{wasi_snapshot_preview1:wasi.wasiImport})
+   const status=wasi.start(instance)
+   if(status)throw Error('Код завершения '+status)
+   return output+decoder.decode()
+  }
+  const Compiler=engine()
+  const compiler=new Compiler({readBuffer,compileStreaming:async name=>WebAssembly.compile(await readBuffer(name)),hostWrite:write})
+  await compiler.ready
+  const headers='algorithm array bitset cassert cctype cerrno cfloat climits cmath complex cstdint cstdio cstdlib cstring ctime deque exception fstream functional iomanip ios iostream iterator limits list map memory numeric optional queue random regex set sstream stack stdexcept string string_view tuple type_traits unordered_map unordered_set utility variant vector'
+  compiler.memfs.addDirectory('include/bits')
+  compiler.memfs.addFile('include/bits/stdc++.h','#pragma once\n'+headers.split(' ').map(h=>'#include <'+h+'>').join('\n')+'\n')
+  await compiler.compile({input:'main.cpp',contents:encode(source).buffer,obj:'main.o'})
+  await compiler.link('main.o','main.wasm')
+  const program=await WebAssembly.compile(compiler.memfs.getFileContents('main.wasm'))
+  output=''
+  compiler.memfs.setStdinStr(Array.from(encode(input),b=>String.fromCharCode(b)).join(''))
+  await compiler.run(program,'main.wasm')
+  return decoder.decode(Uint8Array.from(output,c=>c.charCodeAt(0)))
+ }catch(error){
+  throw Error(output||error.message)
+ }
+}
+function runPanel(host,code,tests=[]){
+ host.innerHTML=`<label>Ввод<textarea rows="2" maxlength="64000" spellcheck="false" placeholder="Данные для программы"></textarea></label>
+ <button class="primary">Запустить</button><pre role="status" hidden></pre>`
+ const field=host.querySelector('textarea'),button=host.querySelector('button'),result=host.querySelector('pre')
+ field.value=tests[0]?.[0]||''
+ for(const [i,sample] of document.querySelectorAll('.workshop .sample').entries()){
+  const use=sample.nextElementSibling||document.createElement('button')
+  use.textContent='Подставить ввод'
+  use.onclick=()=>{field.value=tests[i][0];field.scrollIntoView({block:'center'})}
+  if(!use.isConnected)sample.after(use)
+ }
+ let worker,timer,observer
+ function finish(message){
+  clearTimeout(timer)
+  observer?.disconnect()
+  worker?.terminate()
+  worker=null
+  button.textContent='Запустить'
+  result.textContent=message
+ }
+ button.onclick=()=>{
+  if(worker)return finish('Остановлено')
+  result.hidden=false
+  if(!code.value.trim())return finish('Введите программу')
+  const python=ui.lang==='Python'
+  const engine=python?pythonEngine:cppEngine
+  const script=`onmessage=({data})=>(${executeProgram})(${engine},data).then(output=>postMessage({output}),error=>postMessage({error:error.message}))`
+  const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}))
+  try{
+   worker=new Worker(url)
+   observer=new MutationObserver(()=>{
+    if(!button.isConnected)finish('Остановлено')
+   })
+   observer.observe(document.body,{childList:true,subtree:true})
+   button.textContent='Остановить'
+   result.textContent=python?'Выполнение…':'Компиляция и запуск…'
+   const input=field.value
+   worker.onmessage=({data})=>{
+    if(data.error)return finish(data.error)
+    const sample=tests.find(([value])=>value===input)
+    const match=sample&&data.output.trim()===sample[1].trim()
+    finish((match?'Вывод совпал с примером\n':'')+(data.output||'Нет вывода'))
+   }
+   worker.onerror=()=>finish('Не удалось запустить программу')
+   timer=setTimeout(()=>finish('Превышено время выполнения'),python?10000:30000)
+   worker.postMessage({lang:ui.lang,files:python?pythonFiles:cppFiles,source:code.value,input})
+  }catch(error){finish(error.message)}
+  finally{URL.revokeObjectURL(url)}
+ }
+}

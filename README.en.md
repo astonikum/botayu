@@ -2,7 +2,7 @@
 
 **English** · [Русский](README.md)
 
-Botayu is an offline study app for Russia’s Unified State Exam (ЕГЭ). It runs on Android and macOS and uses Rust and Tauri 2. The interface, exercises, and explanations are in Russian.
+Botayu helps students prepare for Russia’s Unified State Exam (ЕГЭ) and regional Olympiads. The [web app](https://31.76.27.247/) supports offline practice after the first module download. The repository also includes a Rust and Tauri 2 client for Android and macOS. The interface, exercises, and explanations are in Russian.
 
 <p align="center">
   <img src="docs/screenshots/topics.png" width="31%" alt="Russian language home screen with mixed practice and topic cards">
@@ -10,15 +10,17 @@ Botayu is an offline study app for Russia’s Unified State Exam (ЕГЭ). It ru
   <img src="docs/screenshots/feedback.png" width="31%" alt="Answer panel explaining how a Python loop updates an array in place">
 </p>
 
-Choose a subject from the menu at the top, then pick a topic or start a mixed session. A correct answer takes you straight to the next question. If you miss one, you can read the explanation before continuing. Botayu stores your progress on your device and tracks accuracy and streaks separately for each subject.
+Choose a subject, then pick a topic or start a mixed session. After a mistake, read the explanation and retry the same question. Guest progress stays on the device. Signed-in attempts sync to the server and contribute to a public weekly leaderboard under your nickname. AI feedback requires a Botayu account and a server-side VibeCode key for DeepSeek V4 Flash. Diagnostics and study plans also work offline.
 
 ## What you can practice
 
 | Subject | Practice |
 | --- | --- |
 | Russian language | Review spelling, stress, grammar, and vocabulary. Search 2,140 questions from [FIPI’s public question bank](https://ege.fipi.ru/bank/index.php?proj=AF0ED3F2557F8FFC4C06F80B6803FD26). Of these, 446 have offline answer keys and explanations. |
-| Advanced mathematics | Work through 19 topics or take a full practice set. The app checks numerical answers for questions 1–12. For questions 13–19, compare your reasoning with a worked solution and assess it yourself. |
+| Advanced mathematics | Work through 19 topics or take a full practice set. The app checks numerical answers for questions 1–12. For questions 13–19, discuss your reasoning with the in-task assistant. |
 | Computer science | Practice all 27 question types. Exercises that normally require separate files use small datasets shown on screen. |
+| Physics | Practice 26 topics with numerical answers and written reasoning. |
+| Regional Olympiads | Explore 18 adapted [Olympiad problems](https://vos.olimpiada.ru/tasks) in mathematics, physics, programming and robotics. |
 | Programming | Choose Python or C++ in Settings. Trace loops, predict output, and fill in missing expressions. |
 | Excel | Read tables, write formulas, and practice cell references, filtering, and sorting. Exercises use Russian Excel function names. |
 

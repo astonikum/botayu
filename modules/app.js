@@ -14,7 +14,7 @@ const storageKey=session?'botayu:'+session.id:'botayu'
 const ui=JSON.parse(localStorage.getItem(storageKey)||'{}')
 ui.stats??={}
 ui.lang??='Python'
-let subject=hasPack(ui.subject)&&ui.subject!=='problems'?ui.subject:installed.find(x=>x!=='problems')
+let subject=hasPack(ui.subject)?ui.subject:installed[0]
 function progress(){
  if(subject==='ru')return ui
  return ui[subject]??={stats:{}}
@@ -43,22 +43,17 @@ function home(){
  if(statusInfo.started&&statusInfo.ready>statusInfo.started)return location.reload()
  previousScreen=null
  dialog.close()
- if(!subject){
-  main.innerHTML=`<header>${button('Настройки','settings()')}<strong>Ботаю</strong>${button('Загрузки','updates()')}</header><button class="selector" onclick="subjectsMenu()">Предметы ↓</button><button class="row" onclick="problemBank()">Архив задач</button>`
-  return
- }
  const groupName=section(subject),regionalMode=!!regional[subject],coding=subject==='coding',training=groupName==='Тренировки'
  const cards=cardsFor(subject)
  const count=courseSize(subject)
  main.innerHTML=`<header><div>${button('Настройки','settings()')}${button('Теория','theory()')}</div><strong>Ботаю</strong><div>${button('Загрузки','updates()')}${button('Аккаунт','account()')}</div></header>
  <button class="selector" onclick="subjectsMenu()" aria-label="Предмет"><small>${groupName}</small><b>${subjects[subject]} ${icon('down')}</b></button>
- <button class="hero" onclick="choose(0)"><small>${subject==='olcode'?'Алгоритмы и код':regionalMode?'ВсОШ РЭ':training?(coding?ui.lang:subjects[subject]):'ЕГЭ / 1–'+count}</small><b>Смешанная<br>тренировка</b><span>Начать ${icon('arrow')}</span><img src="art.svg" alt=""></button>
+ <button class="hero" onclick="choose(0)"><small>${subject==='olcode'?'Алгоритмы и код':regionalMode?'ВсОШ РЭ':training?(coding?ui.lang:subjects[subject]):'ЕГЭ 1–'+count}</small><b>Смешанная<br>тренировка</b><span>Начать ${icon('arrow')}</span><img src="art.svg" alt=""></button>
  ${arcadeButtons()}
- ${coding&&hasPack('problems')?'<button class="row" onclick="rememberScreen();problemBank()">'+icon('book')+' Архив задач <small>'+problemIndex.length+'</small>'+icon('arrow')+'</button>':''}
  ${coding?'<button class="row" onclick="start(0,\'debug\')">'+icon('lens')+' Найти ошибку'+icon('arrow')+'</button><button class="row" onclick="start(0,\'trace\')">'+icon('code')+' Что выведет код?'+icon('arrow')+'</button>'+libraryButton():''}
  ${regionalMode||training?'':`<button class="row" onclick="start(0,'variant')">Вариант из ${count} заданий ${icon('arrow')}</button>`}
  ${subject==='olcode'?olympiadLibrary():`<h2>По темам</h2><section class="grid">${cards.map((n,i)=>`<button class="card c${i%6}" onclick="choose(${n})"><span><i>${topicIcon(subject,n)}</i><small>${regionalMode?'РО':training?'№':'ЕГЭ'} ${n===28?'9–12':n}</small></span><b>${titleOf(n)}</b></button>`).join('')}</section>`}
- ${subject==='ru'?`<button class="row" onclick="catalog()">Банк ФИПИ / ${bank.length} ${icon('arrow')}</button>`:''}
+ ${subject==='ru'?`<button class="row" onclick="catalog()">Банк ФИПИ <small>${bank.length}</small> ${icon('arrow')}</button>`:''}
  ${subject==='it'?['coding','excel'].map(k=>`<button class="row" onclick="openModule('${k}')">${subjects[k]} <small>${hasPack(k)?'Открыть':'↓ Скачать'}</small></button>`).join(''):''}`
  scrollTo(0,0)
 }
@@ -76,7 +71,7 @@ function catalog(){
 }
 function filterBank(s){
  filtered=indexed.filter(x=>x.search.includes(norm(s)))
- document.querySelector('#count').textContent=filtered.length+' заданий / с ключом '+filtered.filter(x=>keys[x.id]).length
+ document.querySelector('#count').textContent=filtered.length+' заданий  С ключом '+filtered.filter(x=>keys[x.id]).length
  position=0
  more()
 }
@@ -87,7 +82,7 @@ function more(){
  for(const q of filtered.slice(position,position+30)){
   const b=document.createElement('button')
   b.className='entry'
-  b.textContent=q.id+(keys[q.id]?' / С проверкой':' / Самопроверка')+'\n'+plain(q.text+' '+q.opts.join(' ')).slice(0,145)+'…'
+  b.textContent=q.id+(keys[q.id]?'  С проверкой':'  Самопроверка')+'\n'+plain(q.text+' '+q.opts.join(' ')).slice(0,145)+'…'
   b.onclick=()=>openBank(q)
   el.append(b)
   position++
@@ -97,7 +92,7 @@ function more(){
 function openBank(q){
  if(keys[q.id])return start(0,'exam',q)
  const essay=q.text.includes('Напишите сочинение')
- dialog.innerHTML=`<article><button onclick="dialog.close()">Закрыть</button><p>ФИПИ / ${q.id} / Без ключа</p>${markup(q)}
+ dialog.innerHTML=`<article><button onclick="dialog.close()">Закрыть</button><p>ФИПИ ${q.id}<br>Без ключа</p>${markup(q)}
  <textarea aria-label="Черновик" placeholder="Черновик ответа"></textarea>
  ${essay?'<p>Проверьте позицию автора, два примера из текста с пояснениями и связью между ними, собственное отношение с аргументом, логику и грамотность.</p>':''}
  <small>Без автоматической проверки. Черновик исчезнет при закрытии.</small></article>`
@@ -147,7 +142,7 @@ function next(){
  if(race?.kind==='speed'&&solved===race.size){missed=false;return finishRace()}
  if(single&&solved)return previousScreen()
  if(plan&&solved===plan.length){
-  return page('Результат',`<h1>${correctCount} из ${solved}</h1><p>С первого раза / ${solved-correctCount-skipped} на повторение</p><p>Пропущено: ${skipped}</p><button class="primary" onclick="home()">К темам</button>`)
+  return page('Результат',`<h1>${correctCount} из ${solved}</h1><p>С первого раза</p><p>${solved-correctCount-skipped} на повторение</p><p>Пропущено ${skipped}</p><button class="primary" onclick="home()">К темам</button>`)
  }
  missed=false
  let n=plan?plan[solved]:group
@@ -178,11 +173,11 @@ function renderExercise(){
  const ask='<button type="button" class="discuss" onclick="chat()">Обсудить решение</button>'
  const form=q.extended?`<div class="actions">${ask}<button type="button" class="advance" onclick="advanceAI()">Пропустить</button></div>`:
  mode!=='easy'&&!q.choices?`<form><input required aria-label="Ответ" placeholder="${q.gap?'Фрагмент кода':subject==='math'||subject==='physics'?'Число или дробь':'Ваш ответ'}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="actions"><button class="primary">Проверить</button>${race?'':ask}</div></form>`:race?'':ask
- page(q.fix?'Найти ошибку':titleOf(q.n),`${plan?`<div class="progress"><progress value="${solved}" max="${plan.length}"></progress><small>${solved+1} / ${plan.length}</small></div>`:''}<section class="exercise ${subject!=='ru'?'practice':q.id||q.n>=13?'exam':''}"><small>${q.hint||'ФИПИ / '+q.id}</small><div class="prompt ${subject==='ru'&&!q.id&&q.n!==4&&!q.vowels?'context':''}">${q.p}</div><div class="answers ${q.vowels?'vowels':subject==='ru'&&q.n===8?'grammar':''}">${options}</div>${form}</section>`,`<span class="score">✓ ${solved-skipped} ${icon('fire')}${streak}</span>`)
+ page(q.fix?'Найти ошибку':titleOf(q.n),`${plan?`<div class="progress"><progress value="${solved}" max="${plan.length}"></progress><small>${solved+1} из ${plan.length}</small></div>`:''}<section class="exercise ${subject!=='ru'?'practice':q.id||q.n>=13?'exam':''}"><small>${q.hint||'ФИПИ '+q.id}</small><div class="prompt ${subject==='ru'&&!q.id&&q.n!==4&&!q.vowels?'context':''}">${q.p}</div><div class="answers ${q.vowels?'vowels':subject==='ru'&&q.n===8?'grammar':''}">${options}</div>${form}</section>`,`<span class="score">✓ ${solved-skipped} ${icon('fire')}${streak}</span>`)
  if(main.querySelector('form'))main.querySelector('form').onsubmit=e=>{e.preventDefault();answer(e.target.querySelector('input,textarea').value)}
  interact(q)
  if(race)raceBar()
- if(q.repeated)main.querySelector('.exercise small').prepend('Повторение / ')
+ if(q.repeated)main.querySelector('.exercise small').prepend('Повторение  ')
 }
 function advanceAI(){
  if(!current.extended)return

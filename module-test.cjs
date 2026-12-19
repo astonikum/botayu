@@ -28,17 +28,16 @@ if(require.main===module)(async()=>{
  try{
  for(const {id,files,group} of require('./modules/catalog.json')){
   const p=await b.newPage({serviceWorkers:'block'})
-  p.setDefaultTimeout(12000)
+  p.setDefaultTimeout(id==='olcode'?60000:12000)
   p.on('pageerror',e=>console.log(id,e.message))
   const req=await local(p)
   assert.equal(await p.evaluate(async()=>await packStore()),undefined)
   assert(!req.some(x=>x.startsWith('modules/')&&x.endsWith('.js')))
   await p.getByRole('button',{name:group,exact:true}).click()
   await p.locator(`[onclick="changePack('${id}')"]`).click()
-  await p.waitForSelector(id==='problems'?'#lookup':'.grid')
+  await p.waitForSelector('.grid')
   assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3)),['base',...files,'registry','studio','app'])
   await p.evaluate(id=>{
-   if(id==='problems'){openProblem(problemIndex[0]);home();return}
    for(let i=1;i<=courseSize(id);i++){
     article(i);home();start(i,'exam')
     if(!current.a)throw Error(id+i)
@@ -47,15 +46,26 @@ if(require.main===module)(async()=>{
   },id)
   if(id==='olcode'){
    await p.evaluate(()=>problemBank('',true))
-   assert.match(await p.locator('#count').innerText(),/31$/)
+   assert(await p.evaluate(()=>!directory.some(d=>d.id==='problems')))
+   await p.locator('.entry').first().click()
+   for(const [lang,program] of [
+    ['Python','print(sum(map(int,input().split())))'],
+    ['C++','#include <bits/stdc++.h>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}']
+   ]){
+    await p.locator('.languages').getByText(lang,{exact:true}).click()
+    await p.locator('.pad textarea').fill(program)
+    await p.locator('.runPanel button').click()
+    await p.locator('.runPanel pre').filter({hasText:'Вывод совпал с примером'}).waitFor()
+   }
+   await p.evaluate(()=>androidBack())
+   assert.equal(await p.locator('#count').innerText(),'Найдено задач '+await p.evaluate(()=>localProblems.filter(hasSamples).length))
    await p.evaluate(()=>home())
    const cards=p.locator('.topicGrid .card')
    assert.equal(await cards.count(),await p.evaluate(()=>olympiadTopics().length))
    assert(!/ВсОШ|Региональный этап/.test(await p.locator('main').innerText()))
    const first=await cards.first().locator('b').innerText()
    await cards.first().click()
-   assert(!req.includes('modules/problems.js'))
-   await p.locator('.install').click()
+   assert(req.includes('modules/problems.js'))
    await p.waitForSelector('#lookup')
    assert(await p.evaluate(first=>{
     const [label,count]=olympiadTopics().find(([t])=>t===first)
@@ -64,10 +74,6 @@ if(require.main===module)(async()=>{
    await p.locator('#category').click()
    assert.equal(await p.locator('dialog .topicGrid button').count(),await p.evaluate(()=>olympiadTopics().length))
    await p.locator('dialog .topicGrid button').last().click()
-   await p.evaluate(()=>updates())
-   await p.locator('[aria-label="Удалить Архив задач"]').click()
-   await p.locator('.erase').click()
-   await p.waitForFunction(()=>typeof installed!=='undefined'&&installed.length===1&&document.querySelector('.remove'))
   }
   await p.evaluate(()=>updates())
 

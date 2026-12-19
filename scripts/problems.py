@@ -25,9 +25,6 @@ for i in range(20):
         pct=re.search(r'>(\d+)%',row)
         records.append(['ACMP',number,html.unescape(title),[html.unescape(tag.strip())],int(pct[1]) if pct else None])
 assert len(records)==1000,len(records)
-cf=json.loads(fetch('codecat0','https://codeforces.com/api/problemset.problems?lang=ru'))
-for q in cf['result']['problems']:
-    records.append(['Codeforces',str(q['contestId'])+'/'+q['index'],q['name'],q['tags'] or ['Без темы'],q.get('rating')])
 base='https://kenkoooo.com/atcoder/resources/'
 models=json.loads(fetch('codecat4',base+'problem-models.json'))
 for q in json.loads(fetch('codecat1',base+'problems.json')):

@@ -1,0 +1,53 @@
+services:
+  api:
+    image: python:3.13-slim
+    user: "999:987"
+    working_dir: /data
+    command: python -B /app/api.py
+    environment:
+      PYTHONPATH: /deps
+    volumes:
+      - ./api.py:/app/api.py:ro
+      - /etc/botayu/vibecode.key:/run/secrets/vibecode:ro
+      - ./deps:/deps:ro
+      - /var/lib/botayu:/data
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8711/api/leaders')"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+  web:
+    image: nginx:alpine
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./www:/opt/botayu/www:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - acme:/var/www/html
+    entrypoint: ["/bin/sh","-ec"]
+    command:
+      - |
+        (while sleep 900; do if test -f /var/www/html/reload; then nginx -s reload && rm -f /var/www/html/reload; fi; done) &
+        exec nginx -g 'daemon off;'
+    restart: unless-stopped
+  renew:
+    image: certbot/certbot:latest
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt
+      - acme:/var/www/html
+    entrypoint: ["/bin/sh","-c"]
+    command:
+      - |
+        while true; do certbot renew --cert-name 31.76.27.247 --deploy-hook 'touch /var/www/html/reload'; sleep 28800; done
+    restart: unless-stopped
+volumes:
+  acme:

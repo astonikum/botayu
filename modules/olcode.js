@@ -12,41 +12,28 @@ const gaps=[
 ]
 function codeGap(n){
  const [title,a,r,py,cpp,inputs]=gaps[n-1]
- return {n,a,r,inputs,gap:true,p:regionalTasks.olcode[n-1][2]+'<p>Восстановите выражение в учебном фрагменте. Используйте переменные, числа, скобки и операции + − * &amp;.</p>'+codeBlock(ui.lang==='Python'?py:cpp),hint:ui.lang+' / '+title}
+ return {n,a,r,inputs,gap:true,p:regionalTasks.olcode[n-1][2]+'<p>Восстановите выражение в учебном фрагменте. Используйте переменные, числа, скобки и операции + − * &amp;.</p>'+codeBlock(ui.lang==='Python'?py:cpp),hint:ui.lang+'  '+title}
 }
 function olympiadTopics(){
  const counts=new Map()
- for(const [tag,n] of Object.entries(olIndex.tags)){
-  const label=problemTag(tag)
-  counts.set(label,(counts.get(label)||0)+n)
+ for(const row of localProblems){
+  for(const label of new Set(row[3].map(problemTag)))counts.set(label,(counts.get(label)||0)+1)
  }
  return [...counts].sort((a,b)=>b[1]-a[1])
 }
 function olympiadLibrary(){
- const ready=hasPack('problems')
  const topics=olympiadTopics()
- const size=pack.files.problems.size
  const sections=[[],[]]
  for(const [title,count] of topics){
   const series=title.includes('AtCoder')||title==='Typical 90'
   sections[Number(series)].push([title,count])
  }
  return `<h2>Задачник</h2>
- <button class="row" onclick="rememberScreen();problemBank('',true)">С условием офлайн <small>${olIndex.local.length}</small>${icon('arrow')}</button>
- <button class="row" onclick="openTopic()">${ready?'Все задачи':'Скачать архив'} <small>${olIndex.count}${ready?'':' / '+sizeText(size)}</small>${icon('arrow')}</button>
- <small>ACMP, Codeforces и AtCoder. Полные условия открываются на площадках.</small>
+ <button class="row" onclick="openTopic()">Все задачи <small>${localProblems.length}</small>${icon('arrow')}</button>
  <h2>Алгоритмы и темы</h2>${topicGrid(sections[0])}
  <h2>Серии AtCoder</h2>${topicGrid(sections[1])}`
 }
 function openTopic(topic=''){
- if(hasPack('problems')){rememberScreen();return problemBank(topic)}
- dialog.innerHTML=`<h2>${escapeText(topic||'Архив задач')}</h2><p>Скачать каталог ACMP, Codeforces и AtCoder? В него входят названия, категории и ссылки на условия.</p><small class="packNote" role="status"></small><div class="actions"><button onclick="dialog.close()">Отмена</button><button class="install">Скачать ${sizeText(pack.files.problems.size)}</button></div>`
- dialog.querySelector('.install').onclick=async e=>{
-  if(statusInfo.busy)return
-  e.currentTarget.disabled=true
-  sessionStorage.problemTopic=topic
-  await changePack('problems')
-  if(!sessionStorage.openPack){delete sessionStorage.problemTopic;dialog.querySelector('.install')?.removeAttribute('disabled')}
- }
- dialog.showModal()
+ rememberScreen()
+ problemBank(topic)
 }

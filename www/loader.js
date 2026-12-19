@@ -60,7 +60,7 @@ function clockLabel(time){
 }
 function updatePanel(){
  const title=transfer?transfer.title:checkError|| (checking?'Проверяем обновления…':statusInfo.ready?'Обновления загружены':'Модули актуальны')
- const timing=[lastCheck?'Проверено '+clockLabel(lastCheck):'',nextCheck?'Следующая проверка в '+clockLabel(nextCheck):''].filter(Boolean).join(' / ')
+ const timing=[lastCheck?'Проверено '+clockLabel(lastCheck):'',nextCheck?'Следующая проверка в '+clockLabel(nextCheck):''].filter(Boolean).join('<br>')
  return `<div class="between"><strong role="status">${escapeText(title)}</strong><button onclick="refresh()" ${checking||statusInfo.busy?'disabled':''}>Проверить</button></div>
  ${transfer?`<progress aria-label="Загрузка файлов" max="${transfer.total}" value="${transfer.done}"></progress>`:''}
  <small>${timing}</small>${statusInfo.ready?'<small>Новая версия применится при выходе на главный экран.</small>':''}`
@@ -101,11 +101,14 @@ async function changePack(id,remove=false){
     checkError='Загрузки изменились в другой вкладке. Обновите страницу.';note(checkError)
     return
    }
-   const next=remove?installed.filter(x=>x!==id):id?[...new Set([...installed,id])]:installed
+   const requested=remove?installed.filter(x=>x!==id):id?[...new Set([...installed,id])]:installed
    const manifest=remove?active.manifest:pack.manifest
    const catalog=await verifyPack(manifest)
+   const replacements=new Map(catalog.modules.filter(d=>d.replaces).map(d=>[d.replaces,d.id]))
+   const next=[...new Set(requested.map(key=>replacements.get(key)||key))]
    const data={},updated={...saved?.updated}
    if(remove)delete updated[id]
+   for(const old of replacements.keys())delete updated[old]
    const files=required(catalog,next)
    const missing=files.filter(name=>!saved?.data[catalog.files[name].hash])
    const affected=next.filter(key=>required(catalog,[key]).some(name=>missing.includes(name)))
@@ -164,7 +167,7 @@ function moduleList(manage){
   const bytes=names.reduce((n,f)=>n+pack.files[f].size,0)
   const action=ready?"openModule('"+d.id+"')":"changePack('"+d.id+"')"
   const color=d.color??5
-  const label=manage?d.group+' / '+sizeText(bytes):ready?(d.id===current?'Выбрано':'На устройстве'):sizeText(bytes)
+  const label=manage?d.group+'  '+sizeText(bytes):ready?(d.id===current?'Выбрано':'На устройстве'):sizeText(bytes)
   return `<div class="moduleRow${!manage&&d.id===current?' chosen':''}">
    <button class="moduleOpen${d.name.length>16?' longName':''}" aria-label="${d.name}" aria-description="${ready?'Открыть':'Скачать'} ${label}" onclick="${action}">
     <i class="c${color}">${packGlyph(d)}</i>

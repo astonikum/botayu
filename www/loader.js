@@ -23,9 +23,9 @@ function packStore(write){
   db.onupgradeneeded=()=>db.result.createObjectStore('packs')
   db.onerror=()=>no(db.error)
   db.onsuccess=()=>{
-   const tx=db.result.transaction('packs',write?'readwrite':'readonly')
+   const tx=db.result.transaction('packs',write!==undefined?'readwrite':'readonly')
    const store=tx.objectStore('packs')
-   const op=write?store.put(write,'active'):store.get('active')
+   const op=write===null?store.delete('active'):write?store.put(write,'active'):store.get('active')
    tx.oncomplete=()=>{db.result.close();ok(op.result)}
    tx.onabort=()=>{db.result.close();no(tx.error)}
   }
@@ -79,7 +79,7 @@ async function changePack(id,remove=false){
     }
    }
    const updated={manifest,ids:next,data}
-   await packStore(updated)
+   await packStore(next.length?updated:null)
    active=updated
    if(id){
     if(!remove)sessionStorage.openPack=id
@@ -95,21 +95,13 @@ async function changePack(id,remove=false){
 }
 function sizeText(n){return n<1048576?Math.ceil(n/1024)+' КБ':(n/1048576).toFixed(1)+' МБ'}
 const packSymbols={
- ru:'M17 20V4h-6a5 5 0 0 0 0 10h6m-6 0-5 6',
- math:'M3 13h3l3 7 5-16h8M15 12l6 6m0-6-6 6',
- it:'M3 4h18v13H3zM8 21h8m-4-4v4M7 8l3 2-3 2m6 0h4',
- physics:'M12 12h.1M4 4c5-5 21 11 16 16S-1 9 4 4Zm16 0c-5-5-21 11-16 16S25 9 20 4Z',
- olcode:'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
- robot:'M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2Zm7 0V3m-2 0h4m-6 9v2m8-2v2m-6 3h4',
- excel:'M3 4h18v16H3zM3 9h18M3 14h18M10 4v16',
- problems:'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
  down:'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
  check:'M4 12l5 5 11-11',open:'M9 5l7 7-7 7',
  trash:'M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7'
 }
 function packGlyph(id){
- const type=({olmath:'math',olphys:'physics',coding:'olcode'})[id]||id
- return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(packSymbols[type]||packSymbols.problems)+'"/></svg>'
+ const path=typeof id==='string'?packSymbols[id]:id.glyph
+ return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(path||'M4 4h16v16H4z')+'"/></svg>'
 }
 function moduleList(manage){
  const groups=[...new Set(directory.map(d=>d.group))]
@@ -121,11 +113,11 @@ function moduleList(manage){
   const names=ready?d.files:required(pack,[d.id]).filter(f=>!active?.data[pack.files[f].hash])
   const bytes=names.reduce((n,f)=>n+pack.files[f].size,0)
   const action=ready?"openModule('"+d.id+"')":"changePack('"+d.id+"')"
-  const color=({ru:0,math:1,it:3,physics:2,olmath:1,olphys:2,olcode:3,robot:4,coding:3,excel:1,problems:0})[d.id]??5
+  const color=d.color??5
   const label=manage?d.group+' / '+sizeText(bytes):ready?(d.id===current?'Выбрано':'На устройстве'):sizeText(bytes)
   return `<div class="moduleRow${!manage&&d.id===current?' chosen':''}">
-   <button class="moduleOpen" aria-label="${d.name}" aria-description="${ready?'Открыть':'Скачать'} ${label}" onclick="${action}">
-    <i class="c${color}">${packGlyph(d.id)}</i>
+   <button class="moduleOpen${d.name.length>16?' longName':''}" aria-label="${d.name}" aria-description="${ready?'Открыть':'Скачать'} ${label}" onclick="${action}">
+    <i class="c${color}">${packGlyph(d)}</i>
     <span><b>${d.name}</b><small>${label}</small></span>
     ${manage&&ready?'':packGlyph(!ready?'down':d.id===current?'check':'open')}
    </button>
@@ -135,7 +127,7 @@ function moduleList(manage){
  if(!manage){
   if(!groups.length)return status
   return `<section class="packPicker"><div class="packTabs">${groups.map((g,i)=>`<button aria-pressed="${g===selected}" onclick="pickGroup(this,${i})">${g}</button>`).join('')}</div>
-  ${groups.map(g=>`<div class="packTiles" ${g===selected?'':'hidden'}>${directory.filter(d=>d.group===g).sort((a,b)=>Number(a.id==='coding')-Number(b.id==='coding')).map(item).join('')}</div>`).join('')}${status}</section>`
+  ${groups.map(g=>`<div class="packTiles" ${g===selected?'':'hidden'}>${directory.filter(d=>d.group===g).map(item).join('')}</div>`).join('')}${status}</section>`
  }
  const bytes=Object.values(active.data).reduce((sum,a)=>sum+a.byteLength,0)
  return `<section class="packManager">
@@ -158,7 +150,8 @@ function removePrompt(id){
 }
 function openModule(id){
  if(!hasPack(id))return changePack(id)
- if(id==='problems'){document.querySelector('dialog').close();return problemBank()}
+ const entry=directory.find(d=>d.id===id)?.entry
+ if(entry){document.querySelector('dialog').close();return window[entry]()}
  selectSubject(id)
 }
 function emptyView(){
@@ -189,8 +182,8 @@ async function boot(){
  active=await packStore()
  if(active&&!active.ids){
   // The old monolithic cache contains no student data.
-  active={ids:[],data:{}}
-  await packStore(active)
+  await packStore(null)
+  active=undefined
  }
  if(active?.manifest){
   pack={...await verifyPack(active.manifest),manifest:active.manifest}

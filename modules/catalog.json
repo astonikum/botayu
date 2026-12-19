@@ -1,13 +1,13 @@
 [
- {"id":"ru","group":"ЕГЭ","name":"Русский язык","files":["bank","keys","lessons","russian"]},
- {"id":"math","group":"ЕГЭ","name":"Профильная математика","files":["math"]},
- {"id":"it","group":"ЕГЭ","name":"Информатика","files":["editor","it"]},
- {"id":"physics","group":"ЕГЭ","name":"Физика","files":["physics"]},
- {"id":"olmath","group":"Олимпиады","name":"Математика","regional":true,"files":["olmath"]},
- {"id":"olphys","group":"Олимпиады","name":"Физика","regional":true,"files":["olphys"]},
- {"id":"olcode","group":"Олимпиады","name":"Программирование","regional":true,"files":["editor","olindex","workshop","olcode"]},
- {"id":"robot","group":"Олимпиады","name":"Робототехника","regional":true,"files":["robot"]},
- {"id":"coding","group":"Тренировки","name":"Основы программирования","files":["editor","coding"]},
- {"id":"excel","group":"Тренировки","name":"Excel","files":["excel"]},
- {"id":"problems","group":"Тренировки","name":"Архив задач","files":["editor","problems","workshop"]}
+ {"id":"ru","group":"ЕГЭ","name":"Русский язык","files":["bank","keys","lessons","russian"],"color":0,"glyph":"M17 20V4h-6a5 5 0 0 0 0 10h6m-6 0-5 6"},
+ {"id":"math","group":"ЕГЭ","name":"Профильная математика","files":["math"],"color":1,"glyph":"M3 13h3l3 7 5-16h8M15 12l6 6m0-6-6 6"},
+ {"id":"it","group":"ЕГЭ","name":"Информатика","files":["editor","it"],"color":3,"glyph":"M3 4h18v13H3zM8 21h8m-4-4v4M7 8l3 2-3 2m6 0h4"},
+ {"id":"physics","group":"ЕГЭ","name":"Физика","files":["physics"],"color":2,"glyph":"M12 12h.1M4 4c5-5 21 11 16 16S-1 9 4 4Zm16 0c-5-5-21 11-16 16S25 9 20 4Z"},
+ {"id":"olmath","group":"Олимпиады","name":"Математика","regional":true,"files":["olmath"],"color":1,"glyph":"M3 13h3l3 7 5-16h8M15 12l6 6m0-6-6 6"},
+ {"id":"olphys","group":"Олимпиады","name":"Физика","regional":true,"files":["olphys"],"color":2,"glyph":"M12 12h.1M4 4c5-5 21 11 16 16S-1 9 4 4Zm16 0c-5-5-21 11-16 16S25 9 20 4Z"},
+ {"id":"olcode","group":"Олимпиады","name":"Программирование","regional":true,"files":["editor","olindex","workshop","olcode"],"color":3,"glyph":"M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"},
+ {"id":"robot","group":"Олимпиады","name":"Робототехника","regional":true,"files":["robot"],"color":4,"glyph":"M5 7h14q2 0 2 2v9q0 2-2 2H5q-2 0-2-2V9q0-2 2-2Zm7 0V3m-2 0h4m-6 9v2m8-2v2m-6 3h4"},
+ {"id":"excel","group":"Тренировки","name":"Excel","files":["excel"],"color":1,"glyph":"M3 4h18v16H3zM3 9h18M3 14h18M10 4v16"},
+ {"id":"problems","group":"Тренировки","name":"Архив задач","files":["editor","problems","workshop"],"color":0,"glyph":"M3 4h18v5H3zM5 9v11h14V9M10 13h4","entry":"problemBank"},
+ {"id":"coding","group":"Тренировки","name":"Основы программирования","files":["editor","coding"],"color":3,"glyph":"M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"}
 ]

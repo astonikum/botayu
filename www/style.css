@@ -85,7 +85,6 @@ td:empty{display:none}
 .data th,.sheet td:first-child{background:var(--soft);font-weight:600}
 .practice .answers button{font-family:monospace;padding:.6rem;min-width:0}
 .practice input{font-family:monospace}
-.subject.math select{font-size:clamp(1rem,6.1vw,1.95rem)}
 .figure{display:block;width:100%;max-width:380px;height:auto;margin:1rem auto 0;color:var(--ink);stroke-width:1.6}
 .figure text,.figure circle{fill:currentColor;stroke:none;font:14px system-ui}
 .figure .lattice{opacity:.15;stroke-width:1}
@@ -306,6 +305,6 @@ dialog .erase{color:#ce4838}
 }
 
 .packTiles:not([hidden]){grid-template-rows:repeat(2,minmax(9.25rem,auto))}
-.packTiles .moduleOpen[aria-label="Программирование"] b{font-size:min(.94rem,3.55vw);hyphens:auto}
+.packTiles .moduleOpen.longName b{font-size:min(.94rem,3.55vw);hyphens:auto}
 dialog:has(.packPicker) .icon:focus:not(:active),dialog h2[tabindex="-1"]:focus{outline:none}
 @media(pointer:fine){dialog:has(.packPicker) .icon:focus-visible{outline:2px solid var(--ink)}}

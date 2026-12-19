@@ -19,6 +19,11 @@ if(require.main===module)(async()=>{
  const config=require('./src-tauri/tauri.conf.json')
  const dist='src-tauri/'+config.build.frontendDist
  assert.deepEqual(fs.readdirSync(dist).filter(f=>!f.startsWith('.')).sort(),['art.svg','index.html','loader.js','style.css','sw.js','version.json'])
+ const kernel=['loader.js','index.html','style.css'].map(f=>fs.readFileSync(dist+'/'+f,'utf8')).join('\n')
+ for(const d of require('./modules/catalog.json')){
+  assert(!kernel.includes(d.name)&&!kernel.includes(d.group),d.id)
+  assert(d.glyph&&Number.isInteger(d.color))
+ }
  const b=await webkit.launch()
  try{
  for(const {id,files,group} of require('./modules/catalog.json')){
@@ -61,7 +66,7 @@ if(require.main===module)(async()=>{
   await p.locator('.remove').click()
   await p.locator('.erase').click()
   await p.waitForSelector('h1')
-  assert.deepEqual(await p.evaluate(async()=>Object.keys((await packStore()).data)),[])
+  assert.equal(await p.evaluate(()=>packStore()),undefined)
   await p.close()
   console.log(id,'ok')
  }

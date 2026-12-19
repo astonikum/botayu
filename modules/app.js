@@ -52,12 +52,12 @@ function home(){
  const count=courseSize(subject)
  main.innerHTML=`<header><div>${button('Настройки','settings()')}${button('Теория','theory()')}</div><strong>Ботаю</strong><div>${button('Загрузки','updates()')}${button('Аккаунт','account()')}</div></header>
  <button class="selector" onclick="subjectsMenu()" aria-label="Предмет"><small>${groupName}</small><b>${subjects[subject]} ${icon('down')}</b></button>
- <button class="hero" onclick="choose(0)"><small>${regionalMode?'ВсОШ РЭ':training?(coding?ui.lang:subjects[subject]):'ЕГЭ / 1–'+count}</small><b>Смешанная<br>тренировка</b><span>Начать ${icon('arrow')}</span><img src="art.svg" alt=""></button>
+ <button class="hero" onclick="choose(0)"><small>${subject==='olcode'?'Алгоритмы и код':regionalMode?'ВсОШ РЭ':training?(coding?ui.lang:subjects[subject]):'ЕГЭ / 1–'+count}</small><b>Смешанная<br>тренировка</b><span>Начать ${icon('arrow')}</span><img src="art.svg" alt=""></button>
  ${arcadeButtons()}
  ${coding&&hasPack('problems')?'<button class="row" onclick="rememberScreen();problemBank()">'+icon('book')+' Архив задач <small>'+problemIndex.length+'</small>'+icon('arrow')+'</button>':''}
  ${coding?'<button class="row" onclick="start(0,\'debug\')">'+icon('lens')+' Найти ошибку'+icon('arrow')+'</button><button class="row" onclick="start(0,\'trace\')">'+icon('code')+' Что выведет код?'+icon('arrow')+'</button>'+libraryButton():''}
  ${regionalMode||training?'':`<button class="row" onclick="start(0,'variant')">Вариант из ${count} заданий ${icon('arrow')}</button>`}
- ${subject==='olcode'?olympiadLibrary():'<h2>По темам</h2>'}<section class="grid">${cards.map((n,i)=>`<button class="card c${i%6}" onclick="choose(${n})"><span><i>${topicIcon(subject,n)}</i><small>${regionalMode?'РО':training?'№':'ЕГЭ'} ${n===28?'9–12':n}</small></span><b>${titleOf(n)}</b></button>`).join('')}</section>
+ ${subject==='olcode'?olympiadLibrary():`<h2>По темам</h2><section class="grid">${cards.map((n,i)=>`<button class="card c${i%6}" onclick="choose(${n})"><span><i>${topicIcon(subject,n)}</i><small>${regionalMode?'РО':training?'№':'ЕГЭ'} ${n===28?'9–12':n}</small></span><b>${titleOf(n)}</b></button>`).join('')}</section>`}
  ${subject==='ru'?`<button class="row" onclick="catalog()">Банк ФИПИ / ${bank.length} ${icon('arrow')}</button>`:''}
  ${subject==='it'?['coding','excel'].map(k=>`<button class="row" onclick="openModule('${k}')">${subjects[k]} <small>${hasPack(k)?'Открыть':'↓ Скачать'}</small></button>`).join(''):''}`
  scrollTo(0,0)

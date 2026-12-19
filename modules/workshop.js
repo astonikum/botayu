@@ -10,6 +10,18 @@ Object.assign(problemTags,{
  'Другие турниры':'Другие турниры AtCoder'
 })
 const problemTag=s=>problemTags[s]||s
+function topicGrid(rows,filter=false){
+ const symbols=[
+  [/граф|дерев|связ|паросочет|множеств/i,'network'],[/чис|матем|арифм/i,'fraction'],
+  [/динамич|матриц|массив/i,'table'],[/поиск|перебор/i,'lens'],[/жадн|игр/i,'target'],
+  [/геом/i,'ruler'],[/пут|обход|поток|указат/i,'path'],[/строк|хеш|выраж/i,'brackets'],
+  [/структур|сортир/i,'lines'],[/алгоритм|разделяй/i,'split'],[/AtCoder|Typical/i,'bolt']
+ ]
+ return '<section class="grid topicGrid">'+rows.map(([title,count],i)=>{
+  const mark=symbols.find(([pattern])=>pattern.test(title))?.[1]||'code'
+  return `<button class="card c${i%6}" ${filter?'':"onclick=\"openTopic(this.querySelector('b').textContent)\""}><span><i>${icon(mark)}</i><small>${count.toLocaleString('ru-RU')}</small></span><b${title.split(" ").some(w=>w.length>15)?' class="longTopic"':''}>${escapeText(title)}</b></button>`
+ }).join('')+'</section>'
+}
 function problemLink([origin,id]){
  const [contest,key]=id.split('/').map(encodeURIComponent)
  if(origin==='ACMP')return 'https://acmp.ru/index.asp?main=task&id_task='+contest
@@ -65,11 +77,14 @@ function problemBank(initial='',localOnly=false){
  })
  categories.onclick=()=>{
   dialog.innerHTML='<div class="between"><h2>Категории</h2>'+button('Закрыть','dialog.close()')+'</div>'
-  for(const t of ['',...new Set(rows.flatMap(r=>r[3].map(problemTag)))].sort((a,b)=>problemTag(a).localeCompare(problemTag(b),'ru'))){
-   const b=document.createElement('button')
-   b.className='row';b.textContent=problemTag(t)||'Все категории'
-   b.onclick=()=>{tag=t;categories.textContent=b.textContent;dialog.close();filter()}
-   dialog.append(b)
+  const counts=new Map()
+  const available=main.querySelector('#localOnly').checked?rows.filter(row=>Object.hasOwn(practiceNotes,row[1])):rows
+  for(const row of available)for(const t of new Set(row[3].map(problemTag)))counts.set(t,(counts.get(t)||0)+1)
+  dialog.insertAdjacentHTML('beforeend','<button class="row">Все категории</button>'+topicGrid([...counts].sort(([a],[b])=>a.localeCompare(b,'ru')),true))
+  for(const b of dialog.querySelectorAll('.row,.card')){
+   const t=b.querySelector('b')?.textContent||''
+   if(t===tag)b.setAttribute('aria-current','true')
+   b.onclick=()=>{tag=t;categories.textContent=t||'Все категории';dialog.close();filter()}
   }
   dialog.showModal();dialog.scrollTop=0
  }

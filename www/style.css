@@ -159,7 +159,7 @@ a{color:inherit}
 .exercise>small{display:block;text-align:center}
 .exercise .answers:empty{display:none}
 .exercise .answers:not(:empty)+form{margin-top:1rem}
-.exercise .row,dialog button,dialog .row,dialog .primary,dialog #proposed .panel{background:transparent;color:var(--ink)}
+.exercise .row,dialog button:where(:not(.card)),dialog .row,dialog .primary,dialog #proposed .panel{background:transparent;color:var(--ink)}
 .exercise .row{justify-content:center;padding:.5rem}
 .exercise .row svg:last-child{display:none}
 dialog .row,dialog .wrap button,dialog .between button:not(.icon){padding:.55rem 0;margin:0}
@@ -308,3 +308,10 @@ dialog .erase{color:#ce4838}
 .packTiles .moduleOpen.longName b{font-size:min(.94rem,3.55vw);hyphens:auto}
 dialog:has(.packPicker) .icon:focus:not(:active),dialog h2[tabindex="-1"]:focus{outline:none}
 @media(pointer:fine){dialog:has(.packPicker) .icon:focus-visible{outline:2px solid var(--ink)}}
+.topicGrid .card{min-width:0;gap:1rem}
+.topicGrid .card b{hyphens:manual;text-wrap:balance;text-align:left;font-size:clamp(.88rem,3.8vw,1.08rem);line-height:1.18}
+.topicGrid .card small{font-variant-numeric:tabular-nums}
+dialog .topicGrid{margin-top:.75rem}
+dialog .topicGrid .card{color:#252525;min-height:110px;padding:.8rem}
+dialog .topicGrid .card[aria-current]{box-shadow:inset 0 0 0 2px currentColor}
+.topicGrid .card b.longTopic{font-size:min(.94rem,3.54vw);hyphens:auto}

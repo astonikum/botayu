@@ -26,20 +26,19 @@ function olympiadLibrary(){
  const ready=hasPack('problems')
  const topics=olympiadTopics()
  const size=pack.files.problems.size
- const row=([title,count],i)=>`<button class="row" onclick="openTopic(${i})">${escapeText(title)}<small>${count}</small>${icon('arrow')}</button>`
- const series=([t])=>t.includes('AtCoder')||t==='Typical 90'
- const byTopic=topics.map((t,i)=>series(t)?'':row(t,i)).filter(Boolean)
+ const sections=[[],[]]
+ for(const [title,count] of topics){
+  const series=title.includes('AtCoder')||title==='Typical 90'
+  sections[Number(series)].push([title,count])
+ }
  return `<h2>Задачник</h2>
  <button class="row" onclick="rememberScreen();problemBank('',true)">С условием офлайн <small>${olIndex.local.length}</small>${icon('arrow')}</button>
  <button class="row" onclick="openTopic()">${ready?'Все задачи':'Скачать архив'} <small>${olIndex.count}${ready?'':' / '+sizeText(size)}</small>${icon('arrow')}</button>
  <small>ACMP, Codeforces и AtCoder. Полные условия открываются на площадках.</small>
- <h2>Алгоритмы и темы</h2>${byTopic.slice(0,5).join('')}
- <details><summary>Ещё ${byTopic.length-5} тем</summary>${byTopic.slice(5).join('')}</details>
- <details><summary>Серии AtCoder</summary>${topics.map((t,i)=>series(t)?row(t,i):'').join('')}</details>
- <h2>ВсОШ / Региональный этап</h2>`
+ <h2>Алгоритмы и темы</h2>${topicGrid(sections[0])}
+ <h2>Серии AtCoder</h2>${topicGrid(sections[1])}`
 }
-function openTopic(i){
- const topic=olympiadTopics()[i]?.[0]||''
+function openTopic(topic=''){
  if(hasPack('problems')){rememberScreen();return problemBank(topic)}
  dialog.innerHTML=`<h2>${escapeText(topic||'Архив задач')}</h2><p>Скачать каталог ACMP, Codeforces и AtCoder? В него входят названия, категории и ссылки на условия.</p><small class="packNote" role="status"></small><div class="actions"><button onclick="dialog.close()">Отмена</button><button class="install">Скачать ${sizeText(pack.files.problems.size)}</button></div>`
  dialog.querySelector('.install').onclick=async e=>{

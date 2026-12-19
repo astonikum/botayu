@@ -48,14 +48,22 @@ if(require.main===module)(async()=>{
   if(id==='olcode'){
    await p.evaluate(()=>problemBank('',true))
    assert.match(await p.locator('#count').innerText(),/31$/)
-   await p.evaluate(()=>{home();openTopic(0)})
+   await p.evaluate(()=>home())
+   const cards=p.locator('.topicGrid .card')
+   assert.equal(await cards.count(),await p.evaluate(()=>olympiadTopics().length))
+   assert(!/ВсОШ|Региональный этап/.test(await p.locator('main').innerText()))
+   const first=await cards.first().locator('b').innerText()
+   await cards.first().click()
    assert(!req.includes('modules/problems.js'))
    await p.locator('.install').click()
    await p.waitForSelector('#lookup')
-   assert(await p.evaluate(()=>{
-    const [label,count]=olympiadTopics()[0]
+   assert(await p.evaluate(first=>{
+    const [label,count]=olympiadTopics().find(([t])=>t===first)
     return document.querySelector('#category').textContent===label&&document.querySelector('#count').textContent.endsWith(String(count))
-   }))
+   },first))
+   await p.locator('#category').click()
+   assert.equal(await p.locator('dialog .topicGrid button').count(),await p.evaluate(()=>olympiadTopics().length))
+   await p.locator('dialog .topicGrid button').last().click()
    await p.evaluate(()=>updates())
    await p.locator('[aria-label="Удалить Архив задач"]').click()
    await p.locator('.erase').click()

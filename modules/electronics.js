@@ -139,25 +139,28 @@ digit(n);`],
  ]
 ]
 
-const projectModels={
- seven:{
-  init:'for(int p=3;p<=9;p++) pinMode(p,OUTPUT);',
-  lib:`void segments(int v){for(int i=0;i<7;i++)digitalWrite(3+i,v&(1<<i));}
+function peripheralModel(kind,ports=kit[kind][3]){
+ const [a,b,c,d,e,f]=ports
+ const init=`for(int p : {${ports.filter(p=>p<14).join(',')}}) pinMode(p,OUTPUT);`
+ if(kind==='seven')return {init,
+  lib:`const int digitPins[]={${ports.join(',')}};
+void segments(int v){for(int i=0;i<7;i++)digitalWrite(digitPins[i],v&(1<<i));}
 void digit(int n){int a[]={63,6,91,79,102,109,125,7,127,111};segments(n>=0&&n<=9?a[n]:0);}`,
-  read:'int m=0;for(int i=0;i<7;i++)m|=digitalRead(i+3)<<i; return m;'
- },
- motor:{
-  init:'for(int p : {3,5,6,9,10,11}) pinMode(p,OUTPUT);',
+  read:'int m=0;for(int i=0;i<7;i++)m|=digitalRead(digitPins[i])<<i; return m;'
+ }
+ if(kind==='motor')return {init,
   lib:`void motor(int a,int b=0){
- digitalWrite(5,a>0);digitalWrite(6,a<0);analogWrite(3,abs(a));
- digitalWrite(9,b>0);digitalWrite(10,b<0);analogWrite(11,abs(b));
+ digitalWrite(${b},a>0);digitalWrite(${c},a<0);analogWrite(${a},abs(a));
+ digitalWrite(${d},b>0);digitalWrite(${e},b<0);analogWrite(${f},abs(b));
 }`,
-  read:'return (256+(digitalRead(5)-digitalRead(6))*board::pwm[3])*512+256+(digitalRead(9)-digitalRead(10))*board::pwm[11];'
- },
- npn:{init:'pinMode(3,OUTPUT);',lib:'void drive(int v){analogWrite(3,v);}',read:'return board::pwm[3];'},
- diode:{init:'pinMode(3,OUTPUT); pinMode(5,OUTPUT);',lib:'void diode(int a,int b){digitalWrite(3,a);digitalWrite(5,b);}',read:'return digitalRead(3)*2+digitalRead(5);'},
- cap:{init:'pinMode(3,OUTPUT);',lib:'void charge(bool on){digitalWrite(3,on);}',read:'return digitalRead(3)*1024+board::adc[1];'},
- oled:{init:'display.begin(SSD1306_SWITCHCAPVCC,0x3C);',read:'return screenHash;',lib:`
+  read:`return (256+(digitalRead(${b})-digitalRead(${c}))*board::pwm[${a}])*512+256+(digitalRead(${d})-digitalRead(${e}))*board::pwm[${f}];`
+ }
+ if(kind==='npn')return {init,lib:`void drive(int v){analogWrite(${a},v);}`,read:`return board::pwm[${a}];`}
+ if(kind==='diode')return {init,lib:`void diode(int a,int b){digitalWrite(${a},a);digitalWrite(${b},b);}`,read:`return digitalRead(${a})*2+digitalRead(${b});`}
+ if(kind==='cap')return {init,lib:`void charge(bool on){digitalWrite(${a},on);}`,read:`return digitalRead(${a})*1024+board::adc[1];`}
+ return oledModel
+}
+const oledModel={init:'display.begin(SSD1306_SWITCHCAPVCC,0x3C);',read:'return screenHash;',lib:`
 constexpr int SSD1306_WHITE=1,SSD1306_BLACK=0,SSD1306_SWITCHCAPVCC=2,WHITE=1,BLACK=0;
 int Wire,screenHash;
 struct Adafruit_SSD1306{
@@ -210,17 +213,17 @@ struct Adafruit_SSD1306{
  }
 } display;
 void number(int n){display.clearDisplay();display.setCursor(4,17);display.setTextSize(5);display.print(n);display.display();}`}
-}
 function electronicsProject(id){
  const group=Math.floor(id/10),[topic,kind,rule]=projectGroups[group]
  const [name,target,answer]=projectRows[group][id%10]
- const model=projectModels[kind],graphic=group===8
- const before=`void setup(){
+ const model=peripheralModel(kind),graphic=group===8
+ const setup=`void setup(){
   pinMode(2,INPUT_PULLUP);
   ${model.init}
 }
 
-void loop(){
+void loop(){`
+ const header=`
   int t=millis(), x=analogRead(A0);
   bool b=!digitalRead(2);
   static bool prevButton=false;
@@ -229,10 +232,12 @@ void loop(){
   prevButton=b;
   ${graphic?'display.clearDisplay();\n  ':''}`
  const end=(graphic?'\n  display.display();':'')+'\n}'
+ const before=setup+header
+ const loopBody=answer.replaceAll('\n','\n  ')+(graphic?'\n  display.display();':'')
  const hint=group===1?projectGroups[0][2]:group===3||group===9?projectGroups[2][2]+' '+projectGroups[3][2]:rule
- return {id,group,name,kind,model,topic,pins:[2,14],project:true,level:id===0?3:group<4&&id%10<5?2:3,
+ return {id,group,name,kind,model,topic,loopBody:header+loopBody,pins:[2,14],project:true,level:id===0?3:group<4&&id%10<5?2:3,
   target,help:hint+' t — миллисекунды, x — A0, b — удержание D2, rise и fall — нажатие и отпускание. Шаг 50 мс. Целочисленное деление отбрасывает дробную часть.',
-  sketch:before+answer.replaceAll('\n','\n  ')+end,starter:before+'// Ваш код'+end}
+  sketch:before+loopBody+'\n}',starter:before+'// Ваш код'+end}
 }
 function projectQuestion(id){
  const c=electronicsProject(id)
@@ -308,29 +313,33 @@ function projectReading(c,v){
  }
 }
 function projectDiagram(c){
+ const port=i=>{
+  const p=(c.ports||kit[c.kind][3])[i]
+  return (pinGroups.led.includes(p)?'~':'')+pinLabel(p)
+ }
  let content
  const wires=(pins,x,y,gap)=>pins.map(([a,b],i)=>`<g transform="translate(0 ${y+i*gap})"><text x="12" y="4">${a}</text><path d="M56 0H${x}"/><circle cx="56" r="3" fill="#faf9f5"/><text x="${x+6}" y="4">${b}</text></g>`).join('')
  if(c.kind==='seven'){
   content=`<rect x="177" y="6" width="103" height="154" rx="12" fill="#242421"/>
-  ${wires('abcdefg'.split('').map((l,i)=>[(pinGroups.led.includes(3+i)?'~D':'D')+(3+i),l]),135,14,19)}
+  ${wires('abcdefg'.split('').map((l,i)=>[port(i),l]),135,14,19)}
   <text x="66" y="156">7 × 330 Ω</text><text x="285" y="151">GND</text><path d="M270 132H304V138"/>
   ${['M206 24h45','M257 30v46','M257 88v46','M206 140h45','M200 88v46','M200 30v46','M206 82h45'].map(d=>`<path class="segment" stroke="#573836" stroke-width="9" d="${d}"/>`).join('')}`
  }else if(c.kind==='motor'){
   content=`<rect x="82" y="6" width="110" height="154" rx="12" fill="#ffb5a2"/>
-  ${wires([[3,'ENA'],[5,'IN1'],[6,'IN2'],[11,'ENB'],[9,'IN3'],[10,'IN4']].map(([p,l])=>['~D'+p,l]),84,21,21)}
+  ${wires([0,1,2,5,3,4].map(i=>[port(i),socketLabels.motor.split(' ')[i]]),84,21,21)}
   <text x="91" y="149">Vs　5V　GND</text>
   ${[39,114].map((y,i)=>`<g transform="translate(0 ${y})"><path d="M188 -12h50m-50 24h50"/><text x="144" y="-8">OUT${1+i*2}</text><text x="144" y="16">OUT${2+i*2}</text><g transform="translate(260 0)"><circle r="28" fill="#cfe6fc"/><g class="wheel"><path d="M-21 0h42M0 -21v42" stroke-width="5"/><circle cx="18" r="4" fill="#242421"/></g></g><text x="303" y="4">${i?'B':'A'}</text></g>`).join('')}`
  }else if(c.kind==='oled'){
   content=`<rect x="131" y="8" width="192" height="148" rx="14" fill="#bcb1f8"/>${wires([['A4','SDA'],['A5','SCL'],['3V3','VCC'],['GND','GND']],80,36,31)}
   <foreignObject x="141" y="37" width="172" height="86"><canvas xmlns="http://www.w3.org/1999/xhtml" width="128" height="64" style="width:100%;height:100%;image-rendering:pixelated;background:#142534"></canvas></foreignObject>`
  }else if(c.kind==='npn'){
-  content=`<text x="12" y="87">~D3</text><path d="M40 82h114m0-31v62m0-44 42-29h40m-82 57 42 29v15"/><path d="M182 124l13 1-6-12Z" fill="#242421"/><circle cx="168" cy="82" r="43"/>
+  content=`<text x="12" y="87">${port(0)}</text><path d="M40 82h114m0-31v62m0-44 42-29h40m-82 57 42 29v15"/><path d="M182 124l13 1-6-12Z" fill="#242421"/><circle cx="168" cy="82" r="43"/>
   <rect x="60" y="74" width="38" height="16" fill="white"/><text x="57" y="62">1 кΩ</text>
   <rect x="236" y="32" width="40" height="16" fill="white"/><text x="231" y="21">240 Ω</text><path d="M276 40h16"/><text x="300" y="45">5V</text><text x="177" y="155">GND</text><text x="135" y="75">B</text><text x="190" y="30">C</text><text x="209" y="128">E</text><circle class="flow" cx="222" cy="40" r="6" fill="white"/>`
  }else{
   const cap=c.kind==='cap'
-  content=`<text x="10" y="85">~D3</text><path d="M40 80h40m44 0h72m22 0h65"/><rect x="80" y="72" width="44" height="16" fill="white"/>
-  <text x="75" y="59">${cap?'10 кΩ':'430 Ω'}</text><text x="290" y="85">${cap?'GND':'~D5'}</text>
+  content=`<text x="10" y="85">${port(0)}</text><path d="M40 80h40m44 0h72m22 0h65"/><rect x="80" y="72" width="44" height="16" fill="white"/>
+  <text x="75" y="59">${cap?'10 кΩ':'430 Ω'}</text><text x="290" y="85">${cap?'GND':port(1)}</text>
   ${cap?'<path d="M196 58v44m22-44v44m-58-22V42"/><text x="150" y="32">A1</text><text x="176" y="126">100 мкФ</text><rect x="198" y="60" width="18" height="40" class="flow" fill="#5c98ea" stroke="none"/>':'<path d="M196 60v40l22-20Z" class="flow" fill="white"/><path d="M218 60v40"/><text x="184" y="49">A</text><text x="218" y="49">K</text>'}`
  }
  return `<svg class="board peripheral" viewBox="0 0 340 166" aria-label="${c.topic}"><g stroke="#242421" stroke-width="2.3" fill="none">${content}</g></svg>`

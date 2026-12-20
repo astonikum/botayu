@@ -400,7 +400,9 @@ document.head.append(labStyles)
 function arduinoSource(code,pins,c={}){
  const values=pins.map(p=>device(p)==='servo'?`angle[${p}]`:`mode[${p}]==OUTPUT?pwm[${p}]:-1`)
 
- if(c.project)values.unshift('sample()')
+ const blocks=c.blocks||(c.project?[c]:[])
+ const cap=blocks.find(b=>b.kind==='cap')
+ values.unshift(...blocks.map((_,i)=>`sample${i}()`))
  return `#include <cstdio>
 #include <cstdlib>
 #include <cmath>
@@ -415,7 +417,7 @@ namespace board {
  int live;
  double voltage;
  unsigned long ms;
- int sample();
+ ${blocks.map((_,i)=>`int sample${i}();`).join(' ')}
  bool valid(int p){return p>=0&&p<20;}
  void frame(){
    if(live||frames++<1300) printf("\\036%lu${' %d'.repeat(values.length)}\\037",ms,${values.join(',')});
@@ -446,7 +448,7 @@ long map(long x,long a,long b,long c,long d){return (x-a)*(d-c)/(b-a)+c;}
 unsigned long millis(){return board::ms;}
 void delay(unsigned long ms){
  board::frame();
- ${c.kind==='cap'?'double goal=digitalRead(3)?1023:0;board::voltage=goal+(board::voltage-goal)*exp(-double(ms)/1000);board::adc[1]=int(board::voltage+0.5);':''}
+ ${cap?`double goal=digitalRead(${cap.ports?.[0]??3})?1023:0;board::voltage=goal+(board::voltage-goal)*exp(-double(ms)/1000);board::adc[1]=int(board::voltage+0.5);`:''}
  board::ms+=ms;
 }
 class Servo {
@@ -465,14 +467,13 @@ struct Monitor {
  void println(){putchar('\\n');}
  template<class T> void println(T x){print(x);println();}
 } Serial;
-${c.model?.lib||''}
-int board::sample(){${c.model?.read||'return 0;'}}
+${blocks.map(({model},i)=>`${model.lib}\nint board::sample${i}(){${model.read}}`).join('\n')}
 #line 1 "sketch.ino"
 ${code}
 #line 1 "simulator"
 extern "C" void board_step(int x,int y,int z,int b,int d,int f){
  board::adc[0]=x;
- ${c.kind==='cap'?'':'board::adc[1]=y;'}
+ ${cap?'':'board::adc[1]=y;'}
  board::adc[2]=z;
  board::pressed[2]=b;board::pressed[4]=d;board::pressed[7]=f;
  auto start=millis();
@@ -540,19 +541,30 @@ function checkCircuit(c,frames,values){
  return ''
 }
 const labPresets=['Маяк','Кнопка','Диммер','Серво','Автоматика','Своя схема',...boardTopics.slice(6).map(t=>t[0])]
+function boardDraftKey(c,index){
+ if(index!==5||!c.custom)return index
+ if(c.blocks.length===1&&c.blocks[0].ports.every((p,i)=>p===kit[c.kind][3][i]))return 'kit-'+c.kind
+ return 'kit-'+c.blocks.map(b=>b.kind+'-'+b.ports.join('.')).join('-')+'-'+c.pins.join('.')
+}
 function customLab(){
+ const kinds=savedKinds()
  const saved=ui.customPins
- const pins=Array.isArray(saved)&&saved.length<=8&&new Set(saved).size===saved.length&&saved.every(p=>device(p))&&(saved.some(p=>!boardInputs.includes(p))||kit[ui.kitKind]?.[3])?saved:[2,4,3,5]
- if(kit[ui.kitKind]?.[3])return buildProject(ui.kitKind,pins)
+ const pins=Array.isArray(saved)&&saved.length<=8&&new Set(saved).size===saved.length&&saved.every(p=>device(p))&&(saved.some(p=>!boardInputs.includes(p))||kinds.length)?saved:[2,4,3,5]
+ if(kinds.length){
+  const all=[...new Set([2,14,...pins])],layout=allocateKit(kinds,all)
+  if(layout)return buildProject(kinds,all,layout)
+ }
+ return {pins,sketch:sketchFor(pins,defaultOutputs(pins))}
+}
+function defaultOutputs(pins){
  const buttons=pins.filter(p=>device(p)==='button'),knobs=pins.filter(p=>device(p)==='pot')
- const body=outputsOf({pins}).map((p,i)=>{
+ return outputsOf({pins}).map((p,i)=>{
   const key=buttons.length&&buttons[i%buttons.length],pot=knobs.length&&knobs[i%knobs.length]
   const read=pot?`analogRead(${pinLabel(pot)})`:''
   if(device(p)==='servo')return `s${p}.write(${key?'digitalRead('+key+') ? 0 : ':''}${pot?'map('+read+', 0, 1023, 0, 180)':'90'});`
   if(pot)return `analogWrite(${p}, ${key?'digitalRead('+key+') ? 0 : ':''}${read} / 4);`
   return `digitalWrite(${p}, ${key?'!digitalRead('+key+')':'HIGH'});`
  })
- return {pins,sketch:sketchFor(pins,body)}
 }
 function openLab(index=0){
  if(!main.querySelector('.labHost'))rememberScreen()
@@ -580,14 +592,13 @@ function mountLab(host,q,c=q.sketch,index){
  }
  const knobs=c.pins.filter(p=>device(p)==='pot'),buttons=c.pins.filter(p=>device(p)==='button')
  const leds=c.pins.filter(p=>device(p)==='led'),servos=c.pins.filter(p=>device(p)==='servo')
- const signals=outputsOf(c)
+ const signals=outputsOf(c),blocks=c.blocks||(c.project?[c]:[])
  let values=[c.x??512,256,768,c.pressed??0,0,0]
  host.innerHTML=`<section class="sim"><div class="between">
  ${q?'<button type="button" class="verify">Проверить</button>':button('Закрыть','androidBack()')+'<button type="button" class="preset"></button>'}
  ${index===5?`<button class="icon editParts" aria-label="Настроить компоненты" onclick="editConnections()">${icon('pen')}</button>`:''}
  <button type="button" class="run">Запустить</button></div>
- ${boardSVG(c,null,true)}${c.project?projectDiagram(c):''}
- ${['diode','npn','cap','motor'].includes(c.kind)?'<strong class="meter"></strong>':''}
+ ${boardSVG(c,null,true)}${blocks.map(b=>`<div class="peripheralSlot" data-kind="${b.kind}">${projectDiagram(b)}${['diode','npn','cap','motor'].includes(b.kind)?'<strong class="meter"></strong>':''}</div>`).join('')}
  <output hidden></output></section>
  <pre class="serial" role="status"></pre>
  <details class="monitor" hidden><summary>Serial</summary><pre></pre></details>
@@ -618,7 +629,7 @@ function mountLab(host,q,c=q.sketch,index){
   notice(message,message?8000:0)
  }
  const drafts=ui.boardDrafts??={}
- const draftKey=index===5&&c.custom?'kit-'+c.kind:index
+ const draftKey=boardDraftKey(c,index)
  const field=editor(get('.sketch'),q?(q.draft??c.starter??c.skeleton+'// Ваш код\n}'):(drafts[draftKey]??c.sketch),value=>{
   if(worker)stop()
   if(q)q.draft=value
@@ -714,11 +725,16 @@ function mountLab(host,q,c=q.sketch,index){
      while(i<frames.length&&frames[i][0]<=ms){
       const frame=frames[i++]
       if(c.project){
-       showPeripheral(host,c,frame[1],frame[0],images)
-       if(c.custom&&signals.length)paint([frame[0],...frame.slice(2)])
-       output.textContent=projectReading(c,frame[1])
-       const reading=get('.meter')
-       if(reading)reading.textContent=output.textContent
+       if(c.custom&&signals.length)paint([frame[0],...frame.slice(1+blocks.length)])
+       const readings=blocks.map((block,i)=>{
+        const slot=get(`.peripheralSlot[data-kind="${block.kind}"]`)
+        showPeripheral(slot,block,frame[1+i],frame[0],images)
+        const text=projectReading(block,frame[1+i])
+        const meter=slot.querySelector('.meter')
+        if(meter)meter.textContent=text
+        return text
+       })
+       output.textContent=readings.join(' ')
       }else paint(frame)
      }
      if(ms<data.next)animation=requestAnimationFrame(tick)

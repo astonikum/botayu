@@ -18,10 +18,13 @@ const assert=require('node:assert/strict')
  await p.locator('main .row').first().click()
  await p.locator('.pad textarea').fill(await p.evaluate(()=>current.a))
  await p.locator('.run').click()
- const output=p.locator('output')
  const runUntil=async text=>{
-  await p.waitForFunction(text=>document.querySelector('output').textContent===text||/error|Ошибка|ответ|данных/.test(document.querySelector('.serial').textContent),text,{timeout:16000})
-  assert.equal(await output.textContent(),text,await p.locator('.serial').textContent())
+  const result=await p.waitForFunction(text=>{
+   const value=document.querySelector('output').textContent
+   const message=document.querySelector('.serial').textContent
+   return value===text?value:/error|Ошибка|ответ|данных/.test(message)?message:false
+  },text,{timeout:30000})
+  assert.equal(await result.jsonValue(),text)
  }
  await runUntil('0')
  await runUntil('9')

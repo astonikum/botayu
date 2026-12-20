@@ -187,12 +187,25 @@ const {webkit}=require('playwright')
    }
   }
   selectSubject('it');start(40,'exam')
+  const checkScore=(right,wrong,count,run)=>{
+   const bar=main.querySelector('.sessionScore')
+   if(main.querySelector('header .score')||bar.querySelector('strong').textContent!==count+''+run||
+     [...bar.querySelectorAll('span')].map(el=>el.textContent).join()!==right+'%,'+wrong+'%'||
+     [...bar.querySelectorAll('i')].map(el=>el.style.width).join()!==right+'%,'+wrong+'%')throw Error(bar.outerHTML)
+  }
+  checkScore(0,0,0,0)
   answer('неверно')
+  checkScore(0,100,0,0)
   if(!dialog.open||!dialog.textContent.includes('Сдвиг'))throw Error('Нет разбора')
   redo()
   answer(current.a.toLowerCase())
   if(!missed&&solved!==1)throw Error('Повтор')
   if(streak!==0)throw Error('Проверка формулы')
+  checkScore(0,100,0,0)
+  answer(current.a)
+  checkScore(50,50,1,1)
+  answer(current.a)
+  checkScore(67,33,2,2)
   selectSubject('ru')
  })
  assert.equal(await page.evaluate(()=>JSON.stringify(ui.stats)),oldStats)

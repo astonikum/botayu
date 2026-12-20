@@ -5,6 +5,7 @@ const paths={...marks,Загрузки:marks.Обновления,
  Статистика:'M5 19v-6m7 6V4m7 15V9',
  Закрыть:'M6 6l12 12M6 18 18 6',
  arrow:'M4 12h16m-7-7 7 7-7 7',
+ tick:'M4 12l5 5L20 6',
  fire:'M12 2c1 6-7 8-7 14a7 7 0 0 0 14 0c0-3-1-6-3-8l-1 4q1-6-3-10Z'
 }
 const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
@@ -166,6 +167,15 @@ function next(){
  save()
  renderExercise()
 }
+function updateScore(){
+ const total=solved-skipped+Number(missed)
+ const right=total?Math.round(100*correctCount/total):0
+ const wrong=total?100-right:0
+ const bar=main.querySelector('.sessionScore')
+ bar.innerHTML=`<span>${right}%</span><strong>${icon('tick')}${correctCount}${icon('fire')}${streak}</strong><span>${wrong}%</span>
+ <div class="ratio"><i style="width:${right}%"></i><i style="width:${wrong}%"></i></div>`
+ bar.setAttribute('aria-label',`Правильно ${correctCount} из ${total}, ${right}%. Неправильно ${wrong}%. Подряд ${streak}.`)
+}
 function renderExercise(){
  const q=current
  q.chat??={turns:[],draft:''}
@@ -173,7 +183,8 @@ function renderExercise(){
  const ask='<button type="button" class="discuss" onclick="chat()">Обсудить решение</button>'
  const form=q.extended?`<div class="actions">${ask}<button type="button" class="advance" onclick="advanceAI()">Пропустить</button></div>`:
  mode!=='easy'&&!q.choices?`<form><input required aria-label="Ответ" placeholder="${q.gap?'Фрагмент кода':subject==='math'||subject==='physics'?'Число или дробь':'Ваш ответ'}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="actions"><button class="primary">Проверить</button>${race?'':ask}</div></form>`:race?'':ask
- page(q.fix?'Найти ошибку':titleOf(q.n),`${plan?`<div class="progress"><progress value="${solved}" max="${plan.length}"></progress><small>${solved+1} из ${plan.length}</small></div>`:''}<section class="exercise ${subject!=='ru'?'practice':q.id||q.n>=13?'exam':''}"><small>${q.hint||'ФИПИ '+q.id}</small><div class="prompt ${subject==='ru'&&!q.id&&q.n!==4&&!q.vowels?'context':''}">${q.p}</div><div class="answers ${q.vowels?'vowels':subject==='ru'&&q.n===8?'grammar':''}">${options}</div>${form}</section>`,`<span class="score">✓ ${solved-skipped} ${icon('fire')}${streak}</span>`)
+ page(q.fix?'Найти ошибку':titleOf(q.n),`${plan?`<div class="progress"><progress value="${solved}" max="${plan.length}"></progress><small>${solved+1} из ${plan.length}</small></div>`:''}<section class="exercise ${subject!=='ru'?'practice':q.id||q.n>=13?'exam':''}"><small>${q.hint||'ФИПИ '+q.id}</small><div class="prompt ${subject==='ru'&&!q.id&&q.n!==4&&!q.vowels?'context':''}">${q.p}</div><div class="answers ${q.vowels?'vowels':subject==='ru'&&q.n===8?'grammar':''}">${options}</div>${form}</section><footer class="sessionScore" role="status"></footer>`)
+ updateScore()
  if(main.querySelector('form'))main.querySelector('form').onsubmit=e=>{e.preventDefault();answer(e.target.querySelector('input,textarea').value)}
  interact(q)
  if(race)raceBar()
@@ -229,7 +240,7 @@ function recordResult(ok,fromChat=false){
  }
  if(ok){const s=progress().stats[q.n];s.finished=(s.finished||0)+1;queueStat('finished',q.n);markSolvedDay();save();solved++;return next()}
  missed=true
- document.querySelector('.score').innerHTML='✓ '+(solved-skipped)+' '+icon('fire')+'0'
+ updateScore()
  if(fromChat)return
  dialog.innerHTML=`<h2>${escapeText(q.label||q.a.replaceAll('|',' или '))}</h2><p>${escapeText(q.r)+(q.id&&q.n>=7&&q.n<=12?'\n\n'+topics[q.n][2]:'')}</p><button class="primary" onclick="redo()">Попробовать снова</button>`
  dialog.showModal();dialog.scrollTop=0

@@ -213,6 +213,19 @@ function leaders(){
 // Ship styles with the signed module so installed native shells receive them too.
 const profileStyles=document.createElement('style')
 profileStyles.textContent=`
+main:has(>.sessionScore){display:flex;flex-direction:column;min-height:100dvh;padding-bottom:0}
+main:has(>.sessionScore)>header{grid-template-columns:44px 1fr 44px}
+main:has(>.sessionScore)>.exercise{flex:1 0 auto;min-height:0;width:100%}
+html:has(.sessionScore){scroll-padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+.sessionScore{position:sticky;bottom:0;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;row-gap:7px;margin:0 auto;width:100%;max-width:620px;background:var(--bg);padding:10px 0 calc(14px + env(safe-area-inset-bottom));font-weight:650;font-variant-numeric:tabular-nums}
+.sessionScore span{font-size:.9rem;color:color-mix(in srgb,#19a760 64%,var(--ink))}
+.sessionScore span:last-of-type{text-align:right;color:color-mix(in srgb,#ed4f50 70%,var(--ink))}
+.sessionScore strong{display:flex;align-items:center;gap:5px}
+.sessionScore svg{width:20px;height:20px;stroke:#32ad73;stroke-width:3}
+.sessionScore svg+svg{margin-left:11px;fill:#ff994d;stroke:#f28637;stroke-width:1.6}
+.sessionScore .ratio{grid-column:1/-1;display:flex;height:9px;overflow:hidden;border-radius:10px;background:var(--soft)}
+.sessionScore i{background:#45bc83}
+.sessionScore i+i{background:#f67574}
 .searchDock{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:1;background:var(--bg);padding:.35rem 0}
 .searchDock input[type=search]{margin:0;width:100%}
 .searchDock .between{margin-top:8px}

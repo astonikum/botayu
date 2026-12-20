@@ -12,7 +12,7 @@ const assert=require('node:assert/strict')
  await p.waitForSelector('.grid')
  await p.context().setOffline(true)
  await p.evaluate(()=>{
-  for(let n=1;n<=courseSize("arduino");n++)for(let level=1;level<=3;level++)for(let i=0;i<30;i++){
+  for(let n=1;n<=18;n++)for(let level=1;level<=3;level++)for(let i=0;i<30;i++){
    const q=arduinoQuestion(n,'complete',level)
    const c=arduinoQuestion(n,'build',level).sketch
    if(new Set(c.pins).size!==c.pins.length||!outputsOf(c).length)throw Error('Pins '+n)
@@ -32,7 +32,7 @@ const assert=require('node:assert/strict')
  const run=p.locator('.run'),log=p.locator('.serial')
  const wait=async()=>{
   await p.waitForFunction(()=>document.querySelector('.labHost output')?.textContent||document.querySelector('.serial')?.textContent.match(/^(?!Компиляция|Проверка).+/))
-  assert.ok(await p.locator('output').innerText(),await log.textContent())
+  assert.ok(await p.locator('output').textContent(),await log.textContent())
  }
  await run.click()
  await wait()
@@ -67,9 +67,9 @@ const assert=require('node:assert/strict')
  await p.evaluate(()=>document.documentElement.dataset.theme='Авто')
  await p.locator('.preset').click()
  await p.getByText('Своя схема',{exact:true}).click()
- await p.getByText('Настроить компоненты').click()
- for(const pin of [14,15,8,12])await p.locator('dialog [data-p="'+pin+'"]').click()
- await p.locator('dialog .primary').click()
+ await p.getByLabel('Настроить компоненты').click()
+ for(const kind of ['pot','pot','servo','servo'])await p.locator('dialog [data-kind="'+kind+'"]').click()
+ await p.locator('dialog .applyParts').click()
  assert.equal(await p.locator('.board [data-pin]').count(),8)
  await p.locator('[data-pin="D2"] .switch').click()
  await knob.press('End')

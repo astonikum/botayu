@@ -134,7 +134,7 @@ function newQuestion(n){
  return practiceQuestion(subject,i,mode)
 }
 const illustrations={
- arduino:'bolt check wave clock path network swap lines arrow split bot ruler wave graph target brackets table atom',
+ arduino:'bolt check wave clock path network swap lines arrow split bot ruler wave graph target brackets table atom clock swap bolt path network arrow wave table graph bot fraction',
  coding:'fraction brackets lines lens code fraction split path target table lines brackets check ruler network swap bolt',
  ru:'lines lens book accent swap erase brackets check wave path split table erase lines pen network brackets accent split path lens swap book lines pen network pen wave',
  math:'tri arrow cube target network fraction brackets graph ruler clock graph target wave cube fraction money tri split table',
@@ -144,6 +144,7 @@ const illustrations={
 }
 const cardsFor=subject=>subject==='ru'?[4,5,6,7,8,1,2,3,9,10,11,12,28,...range(15,13)]:range(courseSize(subject),1)
 function article(n){
+ if(subject==='arduino')return robotLesson(n)
  const ru=subject==='ru',regionalTopic=regional[subject]
  const rule=(ru?topics[n]:courses[subject][n-1])[2]
  let [method,trap,example]=guides[subject]?.[n-1]?.split('|')||[]

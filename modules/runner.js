@@ -31,15 +31,19 @@ async function executeProgram(engine,{files,source,input,lang}){
   compiler.memfs.addDirectory('include/bits')
   compiler.memfs.addFile('include/bits/stdc++.h','#pragma once\n'+headers.split(' ').map(h=>'#include <'+h+'>').join('\n')+'\n')
   if(lang==='Arduino'){
-   for(const name of ['Arduino.h','Servo.h'])compiler.memfs.addFile('include/'+name,'#pragma once\n')
+   for(const name of ['Arduino.h','Servo.h','Wire.h','Adafruit_GFX.h','Adafruit_SSD1306.h'])compiler.memfs.addFile('include/'+name,'#pragma once\n')
   }
   await compiler.compile({input:'main.cpp',contents:encode(source).buffer,obj:'main.o'})
-  await compiler.link('main.o','main.wasm')
+  await compiler.link('main.o','main.wasm',lang==='Arduino'?['board_step']:[])
   const program=await WebAssembly.compile(compiler.memfs.getFileContents('main.wasm'))
-  async function run(value){
+  let board
+  async function run(value,step){
    output=''
-   compiler.memfs.setStdinStr(Array.from(encode(value),b=>String.fromCharCode(b)).join(''))
-   await compiler.run(program,'main.wasm')
+   if(step&&board)board.exports.board_step(...step)
+   else{
+    compiler.memfs.setStdinStr(Array.from(encode(value),b=>String.fromCharCode(b)).join(''))
+    board=await compiler.run(program,'main.wasm')
+   }
    return decoder.decode(Uint8Array.from(output,c=>c.charCodeAt(0)))
   }
   if(lang==='Arduino')return run
@@ -66,6 +70,7 @@ function runPanel(host,code,tests=[]){
   worker?.terminate()
   worker=null
   button.textContent='Запустить'
+  result.onclick=()=>result.hidden=true
   result.textContent=message
  }
  button.onclick=()=>{

@@ -213,6 +213,13 @@ function leaders(){
 // Ship styles with the signed module so installed native shells receive them too.
 const profileStyles=document.createElement('style')
 profileStyles.textContent=`
+.difficulty{display:inline-flex;vertical-align:middle;gap:2px;white-space:nowrap;margin-right:8px;color:#dc9218}
+.difficulty svg,.row .difficulty svg:last-child{display:inline;width:15px;height:15px;fill:currentColor;stroke:currentColor;margin:0}
+.row .difficulty{margin-left:auto;margin-right:0}
+.row .difficulty+svg{margin-left:0}
+dialog [role=alert]:not(:empty),dialog #access:not(:empty),.runPanel pre:not(:empty),.labHost .serial:not(:empty),.packNote:not(:empty),.micNote:not(:empty){position:fixed;z-index:10;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(90vw,540px);margin:0;padding:12px 16px;box-shadow:0 6px 24px #0002;border-radius:16px;background:var(--ink);color:var(--bg);white-space:pre-wrap;max-height:23dvh;overflow:auto;cursor:pointer}
+.labHost .serial:empty,.runPanel pre:empty{display:none}
+
 main:has(>.sessionScore){display:flex;flex-direction:column;min-height:100dvh;padding-bottom:0}
 main:has(>.sessionScore)>header{grid-template-columns:44px 1fr 44px}
 main:has(>.sessionScore)>.exercise{flex:1 0 auto;min-height:0;width:100%}

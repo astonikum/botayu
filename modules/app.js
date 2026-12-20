@@ -177,14 +177,18 @@ function updateScore(){
  <div class="ratio"><i style="width:${right}%"></i><i style="width:${wrong}%"></i></div>`
  bar.setAttribute('aria-label',`Правильно ${correctCount} из ${total}, ${right}%. Неправильно ${wrong}%. Подряд ${streak}.`)
 }
+function difficultyStars(level){
+ if(!level)return ''
+ return `<span class="difficulty" aria-label="Сложность ${level} из 3">${range(3).map(i=>`<svg viewBox="0 0 24 24" aria-hidden="true" style="opacity:${i<level?1:.22}"><path d="M12 2l3 6.3 7 1-5 5 .9 7-5.9-3.4L6 21.3l1-7-5-5 7-1Z"/></svg>`).join('')}</span>`
+}
 function renderExercise(){
  const q=current
  q.chat??={turns:[],draft:''}
  const options=q.choices?q.choices.map(c=>`<button onclick="answer(this.textContent)">${escapeText(c)}</button>`).join(''):''
- const ask='<button type="button" class="discuss" onclick="chat()">Обсудить решение</button>'
+ const ask=subject==='arduino'?'<button type="button" class="discuss" onclick="rememberScreen();robotLesson(current.n)">Теория</button>':'<button type="button" class="discuss" onclick="chat()">Обсудить решение</button>'
  const form=q.sketch?'<div class="labHost"></div>'+ask:q.extended?`<div class="actions">${ask}<button type="button" class="advance" onclick="advanceAI()">Пропустить</button></div>`:
  mode!=='easy'&&!q.choices?`<form><input required aria-label="Ответ" placeholder="${q.gap?'Фрагмент кода':subject==='math'||subject==='physics'?'Число или дробь':'Ваш ответ'}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="actions"><button class="primary">Проверить</button>${race?'':ask}</div></form>`:race?'':ask
- page(q.fix?'Найти ошибку':titleOf(q.n),`${plan?`<div class="progress"><progress value="${solved}" max="${plan.length}"></progress><small>${solved+1} из ${plan.length}</small></div>`:''}<section class="exercise ${subject!=='ru'?'practice':q.id||q.n>=13?'exam':''}"><small>${q.hint||'ФИПИ '+q.id}</small><div class="prompt ${subject==='ru'&&!q.id&&q.n!==4&&!q.vowels?'context':''}">${q.p}</div><div class="answers ${q.vowels?'vowels':subject==='ru'&&q.n===8?'grammar':''}">${options}</div>${form}</section><footer class="sessionScore" role="status"></footer>`)
+ page(q.fix?'Найти ошибку':titleOf(q.n),`${plan?`<div class="progress"><progress value="${solved}" max="${plan.length}"></progress><small>${solved+1} из ${plan.length}</small></div>`:''}<section class="exercise ${subject!=='ru'?'practice':q.id||q.n>=13?'exam':''}"><small>${difficultyStars(q.level||(mode==='easy'?1:q.extended?3:q.fix||q.gap?2:0))}${q.hint||'ФИПИ '+q.id}</small><div class="prompt ${subject==='ru'&&!q.id&&q.n!==4&&!q.vowels?'context':''}">${q.p}</div><div class="answers ${q.vowels?'vowels':subject==='ru'&&q.n===8?'grammar':''}">${options}</div>${form}</section><footer class="sessionScore" role="status"></footer>`)
  updateScore()
  if(main.querySelector('form'))main.querySelector('form').onsubmit=e=>{e.preventDefault();answer(e.target.querySelector('input,textarea').value)}
  interact(q)
@@ -216,6 +220,7 @@ function answer(value){
   if(subject==='it'&&[35,39].includes(q.n)||subject==='coding'&&[13,17].includes(q.n))return clean.replace(/ *(%|==|\+=|\*|;) */g,'$1')
   return clean.toLowerCase()
  }
+ if(q.numeric)return recordResult(equalNumber(value,q.a))
  if(q.fragment)return recordResult(q.accept(value))
  const lettersOK=subject!=='ru'||!q.id||q.n<9||q.n>12||checkLetters(q)
  const ok=lettersOK&&q.a.split('|').some(a=>valueKey(a)===valueKey(value))

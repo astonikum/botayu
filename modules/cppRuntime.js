@@ -767,7 +767,7 @@ class API {
     return this.memfs.getFileContents(output);
   }
 
-  async link(obj, wasm) {
+  async link(obj, wasm, exports=[]) {
     const stackSize = 1024 * 1024;
 
     const libdir = 'lib/wasm32-wasi';
@@ -775,7 +775,7 @@ class API {
     await this.ready;
     const lld = await this.getModule(this.lldFilename);
     return await this.run(
-        lld, 'wasm-ld', '--no-threads',
+        lld, 'wasm-ld', '--no-threads', ...exports.map(name=>'--export='+name),
         '--max-memory=134217728',  // TODO required?
         '-z', `stack-size=${stackSize}`, `-L${libdir}`, crt1, obj, '-lc',
         '-lc++', '-lc++abi', '-lcanvas', '-o', wasm)

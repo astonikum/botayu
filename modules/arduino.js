@@ -254,17 +254,20 @@ function boardSVG(c,missing,live=false){
    <path d="M229 52V34m16 42V34m16 18V34" stroke="#726b58" stroke-width="5"/>
    <rect x="219" y="12" width="52" height="31" rx="6" fill="#9dccfc"/>
    <g class="knob" transform="translate(245 25)">
+    <circle r="28" fill="transparent" stroke="none"/>
     <circle r="20" fill="#cfe6fc"/><circle r="15" fill="#fffdf3"/><path class="dial" d="M0 -3V-12" stroke-width="3"/>
    </g>
+   ${live?'<text x="301" y="28" text-anchor="middle" class="reading"></text>':''}
    <text x="207" y="45">1</text><text x="251" y="77">2</text><text x="277" y="45">3</text>`],
   [c.led,'D'+c.pin,'LED',76,`
    <path d="M237 39V76M253 39V57" stroke="#726b58" stroke-width="4"/>
    <path d="M253 57H326"/>
+   <g class="bulb"><rect x="216" y="-3" width="58" height="55" fill="transparent" stroke="none"/>
    <path class="lamp" d="M226 41V24a19 19 0 0 1 38 0v17Z" fill="#bce7c8"/>
    <path d="M237 40V29h5m5-5h10v7l-4 4v5" stroke="#416753" fill="#698575" stroke-width="1.5"/>
    <path d="M232 24q0-8 7-11" stroke="white" stroke-width="3"/>
    <path d="M223 38h41v7h-41q-4-4 0-7Z" fill="#e1f3df"/>
-   <path class="rays" d="M218 17l-7-5m6 15h-9m64-10 7-5m-6 15h9" opacity="0"/>
+   <path class="rays" d="M218 17l-7-5m6 15h-9m64-10 7-5m-6 15h9" opacity="0"/></g>
    <g transform="translate(15 0)"><rect x="139" y="69" width="49" height="14" rx="6" fill="#fff5d8"/>
    <path d="M149 70v12m9-12v12" stroke="#ed842e" stroke-width="5"/>
    <path d="M167 70v12" stroke="#724933" stroke-width="5"/>
@@ -278,9 +281,9 @@ function boardSVG(c,missing,live=false){
    <rect x="214" y="10" width="77" height="66" rx="9" fill="#91bdf8"/>
    <rect x="214" y="10" width="22" height="66" rx="6" fill="#fffdf3"/>
    <text x="220" y="27">S</text><text x="219" y="48">+</text><text x="219" y="69">−</text>
-   <g transform="translate(263 43)"><circle r="19" fill="#cfe6fc"/><g class="arm">
+   <g class="rotor" transform="translate(263 43)"><circle r="28" fill="transparent" stroke="none"/><circle r="19" fill="#cfe6fc"/><g class="arm">
     <rect x="-7" y="-6" width="32" height="12" rx="6" fill="#fffdf3"/><circle r="2" fill="#242421"/>
-    <path d="M10 0h1m6 0h1"/></g></g>`]
+    <path d="M10 0h1m6 0h1"/></g></g>${live?'<text class="angle" x="307" y="49" text-anchor="middle"></text>':''}`]
  ]
  const parts=c.pins.map(p=>{
   const drawing=drawings[['button','pot','led','servo'].indexOf(device(p))]
@@ -315,8 +318,8 @@ function boardSVG(c,missing,live=false){
   const hue=ledIndex<0?'':c.n===8?[4,45,144][ledIndex]:[146,202,5,45,280,178][ledIndex]
   return `<g data-pin="${pin}" data-hue="${hue}" transform="translate(0 ${row})">
    <path d="M91 ${dy}H105C131 ${dy} 127 ${y} 155 ${y}H${end}" stroke="#4b4095" stroke-width="2.6" stroke-dasharray="${pin===missing?'5 7':'none'}"/>
-   <circle cx="91" cy="${dy}" r="5" fill="#fffdf3"/>
-   <text x="80" y="${dy+5}" text-anchor="end">${pin===missing?'?':pin}</text>
+   <g class="terminal"><circle cx="91" cy="${dy}" r="5" fill="#fffdf3"/>
+   <text x="80" y="${dy+5}" text-anchor="end">${pin===missing?'?':pin}</text></g>
    ${label==='LED'?part.replace('#bce7c8',`hsl(${hue} 52% 82%)`):part}<circle cx="326"  cy="${ground}" r="3" fill="#242421"/></g>`
  }).join('')}</g></svg>`
 }
@@ -327,7 +330,13 @@ labStyles.textContent=`
 .levels [aria-pressed=true],.labHost [aria-pressed=true]{background:#ffe287;color:#242421}
 .board{display:block;width:100%;height:auto;max-width:440px;margin:12px auto;font:700 13px system-ui;stroke:none;fill:none;background:#ffe287;border-radius:24px;padding:8px;letter-spacing:-.3px}
 .board text{stroke:none;fill:#242421}
-.board .arm,.board .dial{transition:transform .12s}
+.sim .board{user-select:none;-webkit-user-select:none}
+.sim .board [role=slider]{cursor:grab;touch-action:none}
+.sim .board [role=slider]:active{cursor:grabbing}
+.sim .board [aria-disabled=true]{cursor:default;touch-action:pan-y}
+.sim .board [role=button]{cursor:pointer;touch-action:manipulation}
+.sim .board :focus-visible{outline:2px solid #4b4095;outline-offset:2px}
+.board .reading,.board .angle{font-size:12px;font-variant-numeric:tabular-nums}
 .board .switch{cursor:pointer;touch-action:manipulation}
 .board .switch[aria-pressed=true] .cap{transform:translateY(3px);fill:#90dfae}
 .labHost{width:100%;max-width:580px;margin:auto;text-align:left}
@@ -341,9 +350,6 @@ labStyles.textContent=`
 .sim .run:before{content:'';border:6px solid transparent;border-left:9px solid;width:0;margin-right:-4px}
 .sim .run.busy:before{border:5px solid;border-radius:2px;margin:0}
 .sim .verify{background:#fffaf0;color:#242421}
-.sim input[type=range]{padding:0;min-width:80px;flex:1;width:0;margin:0;accent-color:#242421;background:transparent}
-.sim label{white-space:nowrap;display:flex;gap:12px;align-items:center;font-size:.94rem}
-.sim label b{min-width:4ch;font-variant-numeric:tabular-nums}
 .sim output{display:block;font-variant-numeric:tabular-nums;font-weight:600;font-size:.87rem}
 .sim output:empty{display:none}
 .labHost .serial{white-space:pre-wrap;max-height:160px;overflow:auto;text-align:left}
@@ -361,7 +367,6 @@ labStyles.textContent=`
 .freeLab .preset svg{flex:none}
 .sim output{display:flex;flex-wrap:wrap;gap:4px 12px}
 .sim output span{white-space:nowrap}
-.sim .knob{cursor:pointer}
 @media(max-width:365px){.freeLab .sim .preset{font-size:.93rem;gap:2px}.freeLab .sim .run{padding:0 10px}}
 .labHost .editor{border-radius:20px;display:flex;flex-direction:column-reverse}
 .labHost .pad pre,.labHost .pad textarea{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;padding:14px 10px 14px 36px;font-size:clamp(.77rem,3.55vw,.9rem);grid-column:1/-1}
@@ -550,7 +555,6 @@ function mountLab(host,q,c=q.sketch,index){
  ${q?'<button type="button" class="verify">Проверить</button>':button('Закрыть','androidBack()')+'<button type="button" class="preset"></button>'}
  <button type="button" class="run">Запустить</button></div>
  ${boardSVG(c,null,true)}
- ${knobs.map(p=>`<label>${pinLabel(p)}<input type="range" min="0" max="1023" aria-label="Регулятор ${pinLabel(p)}"><b></b></label>`).join('')}
  <output aria-live="off"></output></section>
  ${index===5?'<button class="row" onclick="editConnections()">Настроить компоненты '+icon('arrow')+'</button>':''}
  <pre class="serial"  role="status"></pre>
@@ -559,16 +563,15 @@ function mountLab(host,q,c=q.sketch,index){
  <button class="icon copy" aria-label="Копировать код"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></svg></button></div>
  <div class="sketch"></div>
  <details><summary>Схема и выводы</summary>
- ${!q&&c.led?`<div class="levels wiring">${[3,5,6,9,10,11].map(p=>`<button aria-label="LED D${p}" aria-pressed="${c.pin===p}">D${p}</button>`).join('')}</div>`:''}
- Сигнальные линии Uno. ${buttons.length?'1 и 2 соединены внутри кнопки, как 3 и 4. При нажатии вход соединяется с GND. Используйте INPUT_PULLUP. ':''}${knobs.length?'На схеме крайние контакты 1 и 3 подключены к 5V и GND, движок 2 к аналоговому входу. ':''}${leds.length?`Каждый выход светодиода через 330 Ом подключён к аноду A (длинная ножка). Катод K у плоской грани подключён к GND. `:''}${servos.length?'Сигнальный вывод идёт на S. Питание привода на схеме от отдельного источника 5V с общей землёй. Сверяйте распиновку по маркировке своего компонента. ':''}
+ ${knobs.length?'Вращайте ручку за край или тяните за центр. ':''}${leds.length?'Касание светодиода меняет цвет. ':''}${servos.length?'До запуска можно повернуть рычаг вручную. ':''} ${buttons.length?'1 и 2 соединены внутри кнопки, как 3 и 4. При нажатии вход соединяется с GND. Используйте INPUT_PULLUP. ':''}${knobs.length?'На схеме крайние контакты 1 и 3 подключены к 5V и GND, движок 2 к аналоговому входу. ':''}${!q&&c.led?'Касание номера выхода светодиода на плате меняет подключение. ':''}${leds.length?`Каждый выход светодиода через 330 Ом подключён к аноду A (длинная ножка). Катод K у плоской грани подключён к GND. `:''}${servos.length?'Сигнальный вывод идёт на S. Питание привода на схеме от отдельного источника 5V с общей землёй. Сверяйте распиновку по маркировке своего компонента. ':''}
  Виртуальная плата запускает setup один раз, затем до 120 проходов loop. Без delay шаг равен 50 мс. Смена входа перезапускает скетч. Поддерживаются pinMode, digitalRead, digitalWrite, analogRead, analogWrite, map, constrain, millis, delay, Servo и Serial. Функции объявляйте до вызова.</details>`
  const get=s=>host.querySelector(s),run=get('.run'),verify=get('.verify'),serial=get('.serial')
  const output=get('output')
+ const colors=q?(q.colors??={}):((ui.ledColors??={})[index]??={})
  const at=(p,selector)=>get(`[data-pin="${pinLabel(p)}"] ${selector}`)
- const sliders=[...host.querySelectorAll('input[type=range]')]
  let worker,timer,animation,observer,checking=false,pending=false,dirty=false
  const stop=(message='')=>{
-  worker?.terminate();worker=null
+  worker?.terminate();worker=null;lockServos(false)
   clearTimeout(timer);cancelAnimationFrame(animation);observer?.disconnect()
   checking=pending=dirty=false
   run.classList.remove('busy')
@@ -593,19 +596,25 @@ function mountLab(host,q,c=q.sketch,index){
    dialog.innerHTML='<h2>Вернуть исходный код и подключение?</h2><button class="primary">Вернуть</button><button class="row" onclick="dialog.close()">Отмена</button>'
    dialog.showModal()
    dialog.querySelector('.primary').onclick=()=>{
-    delete drafts[index];delete wires[index];save();openLab(index)
+    delete drafts[index];delete wires[index];delete ui.ledColors?.[index];save();openLab(index)
    }
   }
-  for(const btn of host.querySelectorAll('.wiring button'))btn.onclick=()=>{
-   wires[index]=Number(btn.textContent.slice(1));save()
-   openLab(index)
-   main.querySelector('.bench details').open=true
+  if(c.led){
+   const port=at(c.pin,'.terminal')
+   port.setAttribute('role','button')
+   port.setAttribute('tabindex','0')
+   port.setAttribute('aria-label','Переподключить D'+c.pin)
+   port.onclick=()=>{
+    wires[index]=pinGroups.led[(pinGroups.led.indexOf(c.pin)+1)%pinGroups.led.length]
+    save();openLab(index)
+   }
   }
  }
  function refresh(){
-  knobs.forEach((p,i)=>{
+  knobs.forEach(p=>{
    const x=values[boardInputs.indexOf(p)]
-   sliders[i].value=x;sliders[i].nextElementSibling.textContent=x
+   at(p,'.knob').setAttribute('aria-valuenow',x)
+   at(p,'.reading').textContent=x
    at(p,'.dial').setAttribute('transform','rotate('+(x/1023*270-135)+')')
   })
   for(const p of buttons){
@@ -617,18 +626,15 @@ function mountLab(host,q,c=q.sketch,index){
  function paint([t,...states]){
   const readings=signals.map((p,i)=>{
    const v=states[i],servo=device(p)==='servo'
-   if(servo)at(p,'.arm').setAttribute('transform','rotate('+(-Math.max(0,v))+')')
-   else{
-    const hue=get(`[data-pin="D${p}"]`).dataset.hue
-    at(p,'.lamp').setAttribute('fill',`hsl(${hue} ${v>0?90:52}% ${v>0?30+v/10:82}%)`)
-    at(p,'.rays').setAttribute('opacity',v>0?1:0)
-   }
+   if(servo)rotateServo(p,v)
+   else light(p,v)
    return pinLabel(p)+' '+(v<0?'нет сигнала':servo?v+'°':Math.round(v/255*100)+'%')
   })
   output.innerHTML=[...readings,t+' мс'].map(s=>'<span>'+s+'</span>').join(' ')
  }
  refresh()
  function simulate(){
+  lockServos(true)
   if(pending){dirty=true;return}
   pending=true
   const cases=checking?boardCases(c):[values.slice()]
@@ -659,7 +665,7 @@ function mountLab(host,q,c=q.sketch,index){
      while(i+1<frames.length&&frames[i+1][0]<=now-start)i++
      if(i!==lastFrame){paint(frames[i]);lastFrame=i}
      if(i+1<frames.length)animation=requestAnimationFrame(tick)
-     else{run.classList.remove('busy');run.textContent='Повторить'}
+     else{run.classList.remove('busy');run.textContent='Повторить';lockServos(false)}
     }
     tick(start)
    }catch(e){stop(e.message)}
@@ -697,15 +703,89 @@ function mountLab(host,q,c=q.sketch,index){
   refresh()
   if(worker&&!checking)simulate()
  }
- knobs.forEach((p,i)=>{
-  const slider=sliders[i],slot=boardInputs.indexOf(p)
-  slider.oninput=()=>{values[slot]=+slider.value;change()}
-  at(p,'.knob').onclick=()=>{slider.value=values[slot]>=1023?0:Math.min(values[slot]+128,1023);slider.oninput()}
- })
+ const palette=[[146,'зелёный'],[202,'синий'],[5,'красный'],[45,'жёлтый'],[280,'фиолетовый'],[178,'бирюзовый'],[325,'розовый'],[24,'оранжевый']]
+ function light(p,v){
+  const bulb=at(p,'.bulb'),lamp=at(p,'.lamp')
+  const fallback=Number(bulb.parentNode.dataset.hue)
+  const [hue,name]=palette.find(([h])=>h===colors[p])||palette.find(([h])=>Math.abs(h-fallback)<=2)||palette[0]
+  bulb.dataset.power=v
+  bulb.dataset.color=hue
+  bulb.setAttribute('aria-label',`D${p} ${name}. Изменить цвет`)
+  lamp.setAttribute('fill',`hsl(${hue} ${v>0?96:62}% ${v>0?30+v/10:81}%)`)
+  at(p,'.rays').setAttribute('opacity',v>0?1:0)
+ }
+ for(const p of leds){
+  const bulb=at(p,'.bulb')
+  bulb.setAttribute('role','button')
+  bulb.setAttribute('tabindex','0')
+  light(p,0)
+  bulb.onclick=()=>{
+   const next=palette.findIndex(([h])=>h===+bulb.dataset.color)+1
+   colors[p]=palette[next%palette.length][0]
+   light(p,+bulb.dataset.power)
+   if(!q)save()
+  }
+ }
+ function rotateServo(p,v){
+  at(p,'.arm').setAttribute('transform','rotate('+(-Math.max(0,v))+')')
+  at(p,'.rotor').setAttribute('aria-valuenow',Math.max(0,v))
+  at(p,'.angle').textContent=v<0?'':v+'°'
+ }
+ function lockServos(locked){
+  for(const p of servos)at(p,'.rotor').setAttribute('aria-disabled',locked)
+ }
+ for(const p of [...knobs,...servos]){
+  const servo=device(p)==='servo',max=servo?180:1023
+  const dial=at(p,servo?'.rotor':'.knob')
+  dial.setAttribute('role','slider')
+  dial.setAttribute('tabindex','0')
+  dial.setAttribute('aria-label',(servo?'Угол ':'Регулятор ')+pinLabel(p))
+  dial.setAttribute('aria-valuemin',0)
+  dial.setAttribute('aria-valuemax',max)
+  if(servo)rotateServo(p,0)
+  const read=()=>+dial.getAttribute('aria-valuenow')
+  function set(value){
+   const next=Math.max(0,Math.min(max,Math.round(value)))
+   if(next===read()||servo&&dial.getAttribute('aria-disabled')==='true')return
+   if(servo){rotateServo(p,next);output.textContent=''}
+   else{values[boardInputs.indexOf(p)]=next;change()}
+  }
+  let drag
+  function move(e){
+   if(!drag||drag.id!==e.pointerId)return
+   const dx=e.clientX-drag.x,dy=drag.y-e.clientY
+   if(drag.center)set(drag.value+(dx+dy)*max/150)
+   else{
+    const angle=Math.atan2(e.clientX-drag.cx,drag.cy-e.clientY)*180/Math.PI
+    const delta=(angle-drag.angle+540)%360-180
+    drag.angle=angle
+    drag.value=Math.max(0,Math.min(max,drag.value+delta*(servo?-1:max/270)))
+    set(drag.value)
+   }
+  }
+  dial.onpointerdown=e=>{
+   if(e.button!==0||drag||servo&&dial.getAttribute('aria-disabled')==='true')return
+   const {x:cx,y:cy}=new DOMPoint(0,0).matrixTransform(dial.getScreenCTM())
+   const x=e.clientX,y=e.clientY
+   const center=Math.hypot(x-cx,y-cy)<dial.getBoundingClientRect().width*.22
+   drag={id:e.pointerId,x,y,cx,cy,center,value:read(),angle:Math.atan2(x-cx,cy-y)*180/Math.PI}
+   dial.setPointerCapture(e.pointerId)
+  }
+  dial.onpointermove=move
+  dial.onpointerup=e=>{move(e);if(drag?.id===e.pointerId)drag=null}
+  dial.onlostpointercapture=dial.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null}
+  dial.onkeydown=e=>{
+   const value=read(),step=e.shiftKey?10:1
+   const next={Home:0,End:max,PageUp:value+100,PageDown:value-100,ArrowUp:value+step,ArrowRight:value+step,ArrowDown:value-step,ArrowLeft:value-step}[e.key]
+   if(typeof next==='number'){e.preventDefault();set(next)}
+  }
+ }
+ for(const btn of host.querySelectorAll('.board [role=button]')){
+  btn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();btn.onclick()}}
+ }
  for(const p of buttons){
   const key=at(p,'.switch'),slot=boardInputs.indexOf(p)
   key.onclick=()=>{values[slot]=1-values[slot];change()}
-  key.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();key.onclick()}}
  }
  run.onclick=()=>worker&&run.textContent==='Остановить'?stop('Остановлено'):startBoard(false)
  if(verify)verify.onclick=()=>startBoard(true)

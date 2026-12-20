@@ -18,8 +18,115 @@ const boardTopics=[
  ['Яркость и ШИМ','analogRead(A0) возвращает целое от 0 до 1023. analogWrite на ШИМ-выводе принимает 0…255.','Разделите показание на 4 или пересчитайте диапазон функцией map. Целочисленное деление отбрасывает дробную часть.','Деление на 4 и map из 0…1023 в 0…255 иногда дают разные результаты.'],
  ['Таймер','millis() возвращает время с запуска в миллисекундах. delay приостанавливает скетч.','Разделите время на длину интервала. Остаток от деления номера интервала на два чередует состояния.','Длительность одного состояния и период мигания отличаются вдвое.'],
  ['Сервопривод','Servo.attach задаёт сигнальный вывод. write принимает угол в градусах.','Для диапазона от a до b вычислите a + x × (b − a) / 1023. Дробную часть частного отбросьте к нулю.','map не ограничивает выход за пределами входного интервала. Для ограничения есть constrain.'],
- ['Управление по датчику','Пороговое управление сравнивает сигнал с уставкой. Несколько условий связывают операторами && и ||.','Проверьте значения до порога, на границе и после неё для обоих состояний кнопки.','Сравнения > и >= различаются на самом пороге.']
+ ['Управление по датчику','Пороговое управление сравнивает сигнал с уставкой. Несколько условий связывают операторами && и ||.','Проверьте значения до порога, на границе и после неё для обоих состояний кнопки.','Сравнения > и >= различаются на самом пороге.'],
+ ['Встречные огни','Два выхода переключаются в противофазе.','Найдите номер интервала через millis() и целочисленное деление.','У пары разные состояния даже в момент переключения.'],
+ ['Светофор','У каждого сигнала свой интервал в общем цикле.','Вычислите остаток времени по периоду и сравните с границами фаз.','В точке смены работает уже следующая фаза.'],
+ ['Бегущий огонь','Номер активной лампы равен номеру шага по модулю количества ламп.','Заведите массив выводов и перебирайте его в цикле.','Индекс массива начинается с нуля.'],
+ ['Логика кнопок','Нажатая кнопка с подтяжкой даёт LOW.','Сначала переведите уровни в признаки нажатия, затем примените логические операции.','Исключающее ИЛИ ложно, когда нажаты обе кнопки.'],
+ ['Пульт','У каждой клавиши свой выход.','Запишите для каждого выхода условие включения и проверьте одновременные нажатия.','Независимые выходы нельзя объединять в цепочку else if.'],
+ ['Шкала уровня','Каждый пройденный порог зажигает очередную лампу.','Сравните измерение с возрастающими порогами.','На верхнем уровне горят все пройденные ступени.'],
+ ['Два канала ШИМ','Каждый канал управляет своей яркостью от 0 до 255.','Сначала переведите оба значения из шкалы АЦП.','Инвертируйте значение после деления на четыре.'],
+ ['Баланс датчиков','Разность показаний задаёт направление отклонения.','Сравните разность с допуском в обе стороны.','Внутри зоны нечувствительности оба выхода погашены.'],
+ ['Парные приводы','Два объекта Servo получают независимые команды.','Вычислите угол каждого привода, затем учтите зеркальную установку.','Для отражения вычтите угол из 180.'],
+ ['Двоичный индикатор','Каждый выход представляет один разряд числа.','Сдвиньте число вправо на номер разряда и выделите младший бит.','Младший разряд имеет вес 1.'],
+ ['Голосование','Сумма логических значений равна числу нажатий.','Проверьте все восемь комбинаций трёх входов.','Различайте «не менее» и «ровно».'],
+ ['Робот-манипулятор','Для каждой оси нужны свой привод и свой источник команды.','Отдельно проверьте углы осей и условие блокировки.','При блокировке явно задайте нейтральное положение.']
 ]
+const pinGroups={button:[2,4,7],pot:[14,15,16],led:[3,5,6,9,10,11],servo:[8,12,13]}
+const pinLabel=p=>p>=14?'A'+(p-14):'D'+p
+const device=p=>Object.keys(pinGroups).find(k=>pinGroups[k].includes(p))
+const boardInputs=[14,15,16,2,4,7]
+const outputsOf=c=>c.pins.filter(p=>!boardInputs.includes(p))
+const inputLabel=(c,values)=>boardInputs.map((p,i)=>c.pins.includes(p)?pinLabel(p)+(i<3?' = '+values[i]:values[i]?' нажата':' отпущена'):'').filter(Boolean).join(', ')
+function sketchFor(pins,body){
+ const servos=pins.filter(p=>device(p)==='servo')
+ const top=servos.length?'#include <Servo.h>\n'+servos.map(p=>'Servo s'+p+';').join('\n')+'\n':''
+ const setup=pins.map(p=>({button:`pinMode(${p}, INPUT_PULLUP);`,led:`pinMode(${p}, OUTPUT);`,servo:`s${p}.attach(${p});`})[device(p)]).filter(Boolean)
+ return top+'void setup() {\n  '+setup.join('\n  ')+'\n}\n\nvoid loop() {\n  '+body.join('\n  ')+'\n}'
+}
+function multiCircuit(n,level,preset=false){
+ const scale=level+1,step=preset?300:pick([150,200,250,300,400]),cut=preset?60:rnd(2,9)*10
+ const lamps=preset?[3,5,6,9]:shuffle([3,5,6,9,10,11])
+ const keys=[2,4,7],axes=[8,12,13]
+ let cutoffs=[],pins,body,target,expected,duration=0
+ const names=ps=>ps.map(pinLabel).join(', ')
+ const digital=expr=>outs.map((p,i)=>`digitalWrite(${p}, ${expr(i)});`)
+ const outs=lamps.slice(0,({7:2,8:3,9:scale,10:1,11:Math.min(3,scale),12:scale,13:2,14:2,16:scale,17:1})[n]||0)
+ const on=condition=>condition?255:0
+ const deg=v=>Math.floor(v*180/1023)
+ const ordered=names(outs)
+ if(n===7){
+  pins=outs
+  const k=level+1
+  duration=step*k*2
+  target=`Чередуйте ${ordered}. Первый горит ${step} мс, второй ${step*level} мс. Начните с первого.`
+  body=[`bool first = millis() / ${step} % ${k} == 0;`,...digital(i=>i?'!first':'first')]
+  expected=(_,t)=>[on(t% (step*k)<step),on(t%(step*k)>=step)]
+ }else if(n===8){
+  pins=outs
+  const r=step*level,g=step*(level+1),period=r+g+step
+  duration=period+step
+  target=`Повторяйте цикл по порядку ${ordered}. Длительности ${r}, ${step} и ${g} мс. В каждый момент горит один сигнал.`
+  body=[`int t = millis() % ${period};`,...digital(i=>[`t < ${r}`,`t >= ${r} && t < ${r+step}`,`t >= ${r+step}`][i])]
+  expected=(_,t)=>outs.map((_,i)=>on(i===(t%period<r?0:t%period<r+step?1:2)))
+ }else if(n===9){
+  pins=outs
+  duration=step*scale*2
+  target=`Зажигайте по одной лампе в порядке ${ordered}. Через каждые ${step} мс переходите к следующей, после последней вернитесь к первой.`
+  body=[`int pins[] = {${outs.join(', ')}};`,`int pos = millis() / ${step} % ${scale};`,`for (int i=0; i<${scale}; i++)`,'  digitalWrite(pins[i], i == pos);']
+  expected=(_,t)=>outs.map((_,i)=>on(i===Math.floor(t/step)%scale))
+ }else if(n===10){
+  pins=[2,4,...outs]
+  target=`Включайте ${ordered}, когда нажаты ${['обе кнопки','хотя бы одна из кнопок','ровно одна из кнопок'][level-1]}.`
+  body=['bool a = !digitalRead(2);','bool b = !digitalRead(4);',...digital(()=>['a && b','a || b','a != b'][level-1])]
+  expected=([,,,a,b])=>[on([a&&b,a||b,a!==b][level-1])]
+ }else if(n===11){
+  const k=outs.length
+  pins=[...keys.slice(0,k),...outs]
+  target=`Кнопки ${names(keys.slice(0,k))} управляют выходами ${ordered} соответственно. ${level===3?'Лампа горит, только если нажата её кнопка и отпущена следующая по кругу.':'Лампа горит, пока нажата её кнопка.'}`
+  body=digital(i=>`!digitalRead(${keys[i]})`+(level===3?` && digitalRead(${keys[(i+1)%k]})`:''))
+  expected=v=>outs.map((_,i)=>on(v[3+i]&&(level!==3||!v[3+(i+1)%k])))
+ }else if(n===12){
+  pins=[14,...outs]
+  const limits=outs.map((_,i)=>Math.floor(1024*(i+1)/(scale+1))+cut-50)
+  target=`Для выходов ${ordered} пороги A0 равны ${limits.join(', ')} соответственно. Каждый выход включён при достижении своего порога и выше.`
+  body=['int x = analogRead(A0);',...digital(i=>'x >= '+limits[i])]
+  expected=([x])=>limits.map(k=>on(x>=k))
+  cutoffs=limits
+ }else if(n===13){
+  pins=[14,15,...outs]
+  target=`Яркости ${ordered} задаются целыми частями A0 / 4 и A1 / 4. ${['','Вторую яркость вычтите из 255.','Большую яркость подайте на первый выход, меньшую на второй.'][level-1]}`
+  body=['int a = analogRead(A0) / 4;','int b = analogRead(A1) / 4;',...outs.map((p,i)=>`analogWrite(${p}, ${[['a','b'],['a','255-b'],['max(a,b)','min(a,b)']][level-1][i]});`)]
+  expected=([x,y])=>[[x>>2,y>>2],[x>>2,255-(y>>2)],[Math.max(x,y)>>2,Math.min(x,y)>>2]][level-1]
+ }else if(n===14){
+  pins=[14,15,...outs]
+  const d=level===1?0:cut*level
+  target=`Если A0 больше A1 более чем на ${d}, включите первый выход из пары ${ordered}. При обратном перевесе включите второй. Иначе погасите оба.`
+  body=['int delta = analogRead(A0) - analogRead(A1);',...digital(i=>(i?'-':'')+'delta > '+d)]
+  expected=([x,y])=>[on(x-y>d),on(y-x>d)]
+  cutoffs=[d]
+ }else if(n===15||n===18){
+  const dual=n===18||level===3,lock=n===18&&level>=2
+  pins=[14,...dual?[15]:[],...lock?[2]:[],8,12]
+  const mirror=n===15?level===2:level===3
+  target=`Переведите ${dual?'A0 и A1':'A0'} из 0…1023 в 0…180° с округлением вниз для D8 и D12 ${dual?'соответственно':'одновременно'}.${mirror?' Для D12 вычтите угол из 180°.':''}${lock?' При нажатии D2 обе оси встают на 90°.':''}`
+  body=axes.slice(0,2).map((p,i)=>`s${p}.write(${lock?'!digitalRead(2) ? 90 : ':''}${i&&mirror?'180 - ':''}map(analogRead(A${dual?i:0}), 0, 1023, 0, 180));`)
+  expected=([x,y,,b])=>lock&&b?[90,90]:[deg(x),mirror?180-deg(dual?y:x):deg(dual?y:x)]
+ }else if(n===16){
+  pins=[14,...outs]
+  const divisor=1024>>scale
+  target=`Разделите A0 на ${divisor} нацело. Выведите двоичные разряды результата на ${ordered} от младшего к старшему.`
+  body=['int x = analogRead(A0) / '+divisor+';',...digital(i=>`(x >> ${i}) & 1`)]
+  expected=([x])=>outs.map((_,i)=>on((Math.floor(x/divisor)>>i)&1))
+  cutoffs=range(scale).map(i=>divisor*(1<<i))
+ }else{
+  pins=[...keys,...outs]
+  target=`Включайте ${ordered}, когда нажаты ${['все три кнопки','не менее двух кнопок','ровно две кнопки'][level-1]}.`
+  body=['int votes = !digitalRead(2) + !digitalRead(4) + !digitalRead(7);',...digital(()=>['votes == 3','votes >= 2','votes == 2'][level-1])]
+  expected=([,,,a,b,c])=>[on([a+b+c===3,a+b+c>=2,a+b+c===2][level-1])]
+ }
+ return {pins,n,level,step,duration,target,expected,cutoffs,sketch:sketchFor(pins,body),skeleton:sketchFor(pins,['']).slice(0,-2)}
+}
 courses.arduino=boardTopics.map(([name,rule],i)=>[name,'',rule,()=>arduinoQuestion(i+1,'predict')])
 guides.arduino=boardTopics.map(t=>t.slice(2).join('|'))
 
@@ -64,23 +171,24 @@ function circuit(n,level,pin=pick([3,5,6,9,10,11])){
  const extra=n===5&&led?`\n  digitalWrite(${pin}, analogRead(A0) >= ${cut});`:n===6&&servo?`\n  arm.write(analogRead(A0) >= ${cut} ? 90 : 0);`:''
  const skeleton=(servo?'#include <Servo.h>\nServo arm;\n':'')+'void setup() {\n  '+setup+'\n}\n\nvoid loop() {\n  '
  const sketch=skeleton+command+expr+');'+extra+'\n}'
- return {n,level,pin,led,button,pot,servo,pwm,pressed,x,t,cut,step,target,sketch,skeleton,expr,command,evaluate}
+ const pins=[button&&2,pot&&14,led&&pin,servo&&8].filter(Boolean)
+ const expected=([v,,,b],ms)=>pins.filter(p=>p!==2&&p!==14).map(p=>p===8&&n===6?90*Number(v>=cut):p!==8&&n===5?255*Number(v>=cut):evaluate(v,b,ms))
+ return {pins,expected,duration:n===4?step*4:0,cutoffs:[cut],n,level,pin,led,button,pot,servo,pwm,pressed,x,t,cut,step,target,sketch,skeleton,expr,command,evaluate}
 }
 
 function arduinoQuestion(n,format,level){
  const recent=progress().stats[n]?.recent||[]
  level||=ui.arduinoLevel||(sum(recent)>=4?3:sum(recent)>=2?2:1)
  if(format==='exam')format=pick(race||plan?['predict','complete','wire']:['predict','complete','wire','build'])
- const c=circuit(n,level)
+ const c=n>6?multiCircuit(n,level):circuit(n,level)
  const q={n,hint:arduinoLevels[level]+'　Arduino',r:boardTopics[n-1][1]}
  if(format==='wire'){
-  const part=pick([c.led&&['LED','D'+c.pin,'светодиод'],c.servo&&['Серво','D8','сервопривод'],c.button&&['Кнопка','D2','кнопку'],c.pot&&['Регулятор','A0','регулятор']].filter(Boolean))
-  const [label,pin,name]=part
-  const pins=pin==='A0'?['A1','A2','A3']:['D2','D3','D5','D6','D8','D9','D10','D11'].filter(p=>p!==pin)
+  const p=pick(c.pins),pin=pinLabel(p)
+  const pins=(p>=14?['A0','A1','A2','A3']:range(12,2).map(pinLabel)).filter(x=>x!==pin)
   q.a=pin
   q.choices=shuffle([pin,...shuffle(pins).slice(0,level)])
-  q.p='К какому выводу подключить '+name+' для этого скетча?'+boardSVG(c,label)+codeBlock(c.sketch)
-  q.r=label+' подключается к '+pin+'. '+q.r
+  q.p='Какой вывод пропущен на схеме? Порядок одинаковых компонентов совпадает с порядком их первого использования в коде.'+boardSVG(c,pin)+codeBlock(c.sketch)
+  q.r='Пропущен вывод '+pin+'. '+q.r
   return q
  }
  const diagram=boardSVG(c)
@@ -99,6 +207,18 @@ function arduinoQuestion(n,format,level){
   q.r+=' В пропуске требуется '+q.a+'.'
   return q
  }
+ if(n>6){
+  const values=[rnd(0,1023),rnd(0,1023),0,rnd(0,1),rnd(0,1),rnd(0,1)]
+  const t=c.duration?rnd(0,c.duration/50)*50:0
+  const i=rnd(0,outputsOf(c).length-1),pin=outputsOf(c)[i],binary=device(pin)==='led'&&n!==13
+  const v=c.expected(values,t)[i]
+  const input=c.duration?'Время '+t+' мс':inputLabel(c,values)
+  q.p=input+diagram+(binary?'Что произойдёт на ':n===13?'Какое значение ШИМ получит ':'Какой угол задан на ')+pinLabel(pin)+'?'+codeBlock(c.sketch)
+  if(binary)q.choices=['Горит','Не горит']
+  q.a=binary?q.choices[v?0:1]:String(v)
+  q.r+=' '+c.target+' '+input+'. '+pinLabel(pin)+' '+q.a+'.'
+  return q
+ }
  const result=c.evaluate(c.x,c.pressed,c.t)
  const binary=!c.pwm&&n!==5
  const serial=n!==5&&rnd(0,2)===0
@@ -115,7 +235,7 @@ function arduinoQuestion(n,format,level){
 }
 
 function boardSVG(c,missing,live=false){
- const parts=[
+ const drawings=[
   [c.button,'D2','Кнопка',27,`
    <path d="M215 27h60m-60 34h60" stroke="#84795c" stroke-width="5"/>
    <path d="M275 61H326"/>
@@ -129,7 +249,7 @@ function boardSVG(c,missing,live=false){
    <text x="192" y="20">1</text><text x="282" y="31">2</text>
    <text x="201" y="65">3</text><text x="282" y="54">4</text>`],
   [c.pot,'A0','Регулятор',76,`
-   <path d="M229 52H178" stroke="#ad3837"/><text x="137" y="56">5V</text>
+   <path d="M229 52H178" stroke="#ad3837"/><text x="153" y="56">5V</text>
    <path d="M261 52H326"/>
    <path d="M229 52V34m16 42V34m16 18V34" stroke="#726b58" stroke-width="5"/>
    <rect x="219" y="12" width="52" height="31" rx="6" fill="#9dccfc"/>
@@ -145,15 +265,15 @@ function boardSVG(c,missing,live=false){
    <path d="M232 24q0-8 7-11" stroke="white" stroke-width="3"/>
    <path d="M223 38h41v7h-41q-4-4 0-7Z" fill="#e1f3df"/>
    <path class="rays" d="M218 17l-7-5m6 15h-9m64-10 7-5m-6 15h9" opacity="0"/>
-   <rect x="139" y="69" width="49" height="14" rx="6" fill="#fff5d8"/>
+   <g transform="translate(15 0)"><rect x="139" y="69" width="49" height="14" rx="6" fill="#fff5d8"/>
    <path d="M149 70v12m9-12v12" stroke="#ed842e" stroke-width="5"/>
    <path d="M167 70v12" stroke="#724933" stroke-width="5"/>
    <path d="M180 70v12" stroke="#be9529" stroke-width="3"/>
-   <text x="142" y="60">330 Ω</text>
-   <text x="197" y="68">A +</text><text x="276" y="49">K −</text>`],
+   <text x="142" y="60">330 Ω</text></g>
+   <text x="206" y="68">A +</text><text x="276" y="49">K −</text>`],
   [c.servo,'D8','Серво',22,`
    <path d="M202 22h12M202 43h12M202 64h12" stroke-width="6"/>
-   <path d="M202 43H159" stroke="#ad3837"/><text x="125" y="47">5V</text>
+   <path d="M202 43H182" stroke="#ad3837"/><text x="154" y="47">5V</text>
    <path d="M202 64H165v18H326"/>
    <rect x="214" y="10" width="77" height="66" rx="9" fill="#91bdf8"/>
    <rect x="214" y="10" width="22" height="66" rx="6" fill="#fffdf3"/>
@@ -161,32 +281,43 @@ function boardSVG(c,missing,live=false){
    <g transform="translate(263 43)"><circle r="19" fill="#cfe6fc"/><g class="arm">
     <rect x="-7" y="-6" width="32" height="12" rx="6" fill="#fffdf3"/><circle r="2" fill="#242421"/>
     <path d="M10 0h1m6 0h1"/></g></g>`]
- ].filter(a=>a[0])
+ ]
+ const parts=c.pins.map(p=>{
+  const drawing=drawings[['button','pot','led','servo'].indexOf(device(p))]
+  return [true,pinLabel(p),...drawing.slice(2)]
+ })
  const contacts={'Кнопка':[61,215],'Регулятор':[52,245],'LED':[57,237],'Серво':[82,202]}
- const h=Math.max(152,parts.length*94+36),top=(h-30-parts.length*94)/2
- const name=parts.map(([,pin,label])=>label+' '+(missing===label?'не подключено':pin)).join(', ')
+ const h=Math.max(170,parts.length*94+36),top=(h-30-parts.length*94)/2
+ const height=Math.max(146,parts.length*17+42),offset=Math.round((h-height)/2)
+ const spacing=Math.min(23,(height-44)/Math.max(1,parts.length-1))
+ const name=parts.map(([,pin,label])=>label+' '+(missing===pin?'не подключено':pin)).join(', ')
  return `<svg class="board" viewBox="0 0 340 ${h}" role="${live?'group':'img'}" aria-label="${name}">
  <g stroke="#242421" stroke-width="2.4" fill="none">
- <rect x="6" y="8" width="97" height="${h-12}" rx="14" fill="#242421"/>
- <rect x="6" y="4" width="97" height="${h-12}" rx="14" fill="#bcb1f8"/>
+ <g transform="translate(0 ${offset})">\n <rect x="6" y="8" width="97" height="${height-4}" rx="14" fill="#242421"/>
+ <rect x="6" y="4" width="97" height="${height-4}" rx="14" fill="#bcb1f8"/>
  <text x="15" y="27" font-size="16" font-weight="850">UNO</text>
  <rect x="1" y="40" width="29" height="24" rx="4" fill="#fffdf3"/>
  <path d="M7 46v12m7-12v12"/>
- <g transform="translate(0 ${h/2+12})">
+ <g transform="translate(0 ${height/2+3})">
  <path d="M17 0h30m-30 8h30m-30 8h30m-30 8h30" stroke-width="3"/>
  <rect x="22" y="-6" width="20" height="36" rx="4" fill="#242421"/>
  <circle cx="28" r="2.5" fill="#fffdf3" stroke="none"/></g>
- <circle cx="23" cy="${h-25}" r="5" fill="#91e1ac"/>
- <path d="M326 ${top+contacts[parts[0][2]][0]}V${h-25}H91"/>
- <circle cx="91" cy="${h-25}" r="5" fill="#fffdf3"/>
- <text x="80" y="${h-20}" text-anchor="end">GND</text>
+ <circle cx="23" cy="${height-17}" r="5" fill="#91e1ac"/>
+ <circle cx="91" cy="${height-17}" r="5" fill="#fffdf3"/>
+ <text x="80" y="${height-12}" text-anchor="end">GND</text>
+ </g>
+ <path d="M326 ${top+contacts[parts[0][2]][0]}V${h-20}H109V${offset+height-17}H96"/>
  ${parts.map(([,pin,label,y,part],i)=>{
   const [ground,end]=contacts[label]
-  return `<g transform="translate(0 ${top+i*94})">
-   <path d="M91 ${y}H${end}" stroke="#4b4095" stroke-width="3" stroke-dasharray="${label===missing?'5 7':'none'}"/>
-   <circle cx="91" cy="${y}" r="5" fill="#fffdf3"/>
-   <text x="80" y="${y+5}" text-anchor="end">${label===missing?'?':pin}</text>
-   ${part}<circle cx="326" cy="${ground}" r="3" fill="#242421"/></g>`
+  const row=top+i*94
+  const dy=offset+(height-17)/2+(i-(parts.length-1)/2)*spacing-row
+  const ledIndex=c.pins.filter(p=>device(p)==='led').indexOf(c.pins[i])
+  const hue=ledIndex<0?'':c.n===8?[4,45,144][ledIndex]:[146,202,5,45,280,178][ledIndex]
+  return `<g data-pin="${pin}" data-hue="${hue}" transform="translate(0 ${row})">
+   <path d="M91 ${dy}H105C131 ${dy} 127 ${y} 155 ${y}H${end}" stroke="#4b4095" stroke-width="2.6" stroke-dasharray="${pin===missing?'5 7':'none'}"/>
+   <circle cx="91" cy="${dy}" r="5" fill="#fffdf3"/>
+   <text x="80" y="${dy+5}" text-anchor="end">${pin===missing?'?':pin}</text>
+   ${label==='LED'?part.replace('#bce7c8',`hsl(${hue} 52% 82%)`):part}<circle cx="326"  cy="${ground}" r="3" fill="#242421"/></g>`
  }).join('')}</g></svg>`
 }
 const labStyles=document.createElement('style')
@@ -226,6 +357,10 @@ labStyles.textContent=`
 .freeLab .sim .icon{margin-left:-10px}
 .freeLab .sim .preset{margin-right:auto;min-width:0}
 .freeLab .sim .run{flex-shrink:0}
+.freeLab .preset span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.freeLab .preset svg{flex:none}
+.sim output{display:flex;flex-wrap:wrap;gap:4px 12px}
+.sim output span{white-space:nowrap}
 .sim .knob{cursor:pointer}
 @media(max-width:365px){.freeLab .sim .preset{font-size:.93rem;gap:2px}.freeLab .sim .run{padding:0 10px}}
 .labHost .editor{border-radius:20px;display:flex;flex-direction:column-reverse}
@@ -239,7 +374,9 @@ labStyles.textContent=`
 document.head.append(labStyles)
 
 // The simulated board samples outputs at delays and loop boundaries, not at CPU-cycle resolution.
-function arduinoSource(code,pin){
+function arduinoSource(code,pins){
+ const values=pins.map(p=>device(p)==='servo'?`angle[${p}]`:`mode[${p}]==OUTPUT?pwm[${p}]:-1`)
+
  return `#include <cstdio>
 #include <cmath>
 #include <algorithm>
@@ -247,20 +384,20 @@ using std::min;
 using std::max;
 using byte=unsigned char;
 using boolean=bool;
-constexpr int LOW=0,HIGH=1,INPUT=0,OUTPUT=1,INPUT_PULLUP=2,A0=14,LED_BUILTIN=13;
+constexpr int LOW=0,HIGH=1,INPUT=0,OUTPUT=1,INPUT_PULLUP=2,A0=14,A1=15,A2=16,LED_BUILTIN=13;
 namespace board {
- int adc,pressed,mode[20],pwm[20],angle=-1,frames;
+ int adc[3],pressed[20],mode[20],pwm[20],angle[20],frames;
  unsigned long ms;
  bool valid(int p){return p>=0&&p<20;}
  void frame(){
-   if(frames++<160) printf("\\036%lu %d %d\\037",ms,mode[${pin}]==OUTPUT?pwm[${pin}]:-1,angle);
+   if(frames++<160) printf("\\036%lu${' %d'.repeat(values.length)}\\037",ms,${values.join(',')});
  }
 }
 void pinMode(int p,int m){if(board::valid(p))board::mode[p]=m;}
 int digitalRead(int p){
  if(!board::valid(p))return LOW;
  if(board::mode[p]==OUTPUT)return board::pwm[p]>=128;
- if(p==2&&board::pressed)return LOW;
+ if(board::pressed[p])return LOW;
  return board::mode[p]==INPUT_PULLUP;
 }
 void digitalWrite(int p,int x){
@@ -269,7 +406,7 @@ void digitalWrite(int p,int x){
    else pinMode(p,x?INPUT_PULLUP:INPUT);
  }
 }
-int analogRead(int p){return p==A0||p==0?board::adc:0;}
+int analogRead(int p){if(p>=A0)p-=A0;return p>=0&&p<3?board::adc[p]:0;}
 long constrain(long x,long a,long b){return x<a?a:x>b?b:x;}
 void analogWrite(int p,int x){
  if(!board::valid(p))return;
@@ -284,8 +421,8 @@ class Servo {
  int pin=-1;
  public:
  int attach(int p){pin=p;return p;}
- void write(int a){if(pin==8)board::angle=constrain(a,0,180);}
- int read(){return board::angle;}
+ void write(int a){if(board::valid(pin))board::angle[pin]=constrain(a,0,180);}
+ int read(){return board::valid(pin)?board::angle[pin]:-1;}
 };
 struct Monitor {
  void begin(long){}
@@ -300,7 +437,8 @@ struct Monitor {
 ${code}
 #line 1 "simulator"
 int main(){
- if(scanf("%d%d",&board::adc,&board::pressed)!=2)return 1;
+ std::fill_n(board::angle,20,-1);
+ if(scanf("%d%d%d%d%d%d",board::adc,board::adc+1,board::adc+2,&board::pressed[2],&board::pressed[4],&board::pressed[7])!=6)return 1;
  setup();
  for(int i=0;i<120&&board::frames<150;i++){
    auto start=millis();
@@ -312,65 +450,123 @@ int main(){
 }
 function parseFrames(output){
  const frames=[]
- const serial=output.replace(/\x1e(\d+) (-?\d+) (-?\d+)\x1f/g,(_,t,v,a)=>{
-  frames.push([+t,+v,+a])
+ const serial=output.replace(/\x1e(\d+(?: -?\d+)+)\x1f/g,(_,row)=>{
+  frames.push(row.split(' ').map(Number))
   return ''
  })
  if(!frames.length)throw Error(serial||'Нет данных с платы')
  return {frames,serial}
 }
-function checkCircuit(c,frames,x,b){
- const last=c.n===4?c.step*4:0
- for(let t=0,i=0;t<=last;t+=50){
+function boardCases(c){
+ const samples=c.pins.includes(14)?[...new Set([0,1,4,255,511,512,1022,1023,...c.cutoffs.flatMap(x=>[x-1,x,x+1])])]:[0]
+ const buttons=pinGroups.button.filter(p=>c.pins.includes(p))
+ const pairs=samples.map(v=>[v,0])
+ if(c.pins.includes(15))pairs.push(...samples.map(v=>[0,v]),[512,512],[383,789],[985,47],[1023,1023])
+ return pairs.flatMap(([x,y])=>range(1<<buttons.length).map(mask=>[x,y,0,...pinGroups.button.map(p=>buttons.includes(p)?mask>>buttons.indexOf(p)&1:0)]))
+}
+function checkCircuit(c,frames,values){
+ const outputs=outputsOf(c)
+ for(let t=0,i=0;t<=c.duration;t+=50){
   while(i+1<frames.length&&frames[i+1][0]<=t)i++
-  const [,led,angle]=frames[i],expected=c.evaluate(x,b,t)
-  const light=c.n===5?255*Number(x>=c.cut):expected
-  const arm=c.n===6?90*Number(x>=c.cut):expected
-  const inputs=[c.pot&&'A0 = '+x,c.button&&(b?'Кнопка нажата':'Кнопка отпущена'),c.n===4&&t+' мс'].filter(Boolean).join('  ')
-  if(c.led&&led!==light)return inputs+`  D${c.pin}  ожидалось ${light}, получено ${led<0?'нет выхода':led}`
-  if(c.servo&&angle!==arm)return inputs+`  D8  ожидалось ${arm}°, получено ${angle<0?'нет сигнала':angle+'°'}`
+  const expected=c.expected(values,t)
+  for(const [j,p] of outputs.entries()){
+   const actual=frames[i][1+j]
+   if(actual!==expected[j]){
+    const context=c.duration?t+' мс':inputLabel(c,values)
+    return `${context}  D${p}  ожидалось ${expected[j]}, получено ${actual<0?'нет сигнала':actual}`
+   }
+  }
  }
  return ''
 }
+const labPresets=['Маяк','Кнопка','Диммер','Серво','Автоматика','Своя схема',...boardTopics.slice(6).map(t=>t[0])]
+function customLab(){
+ const saved=ui.customPins
+ const pins=Array.isArray(saved)&&saved.length<=8&&new Set(saved).size===saved.length&&saved.every(p=>device(p))&&saved.some(p=>!boardInputs.includes(p))?saved:[2,4,3,5]
+ const buttons=pins.filter(p=>device(p)==='button'),knobs=pins.filter(p=>device(p)==='pot')
+ const body=outputsOf({pins}).map((p,i)=>{
+  const key=buttons.length&&buttons[i%buttons.length],pot=knobs.length&&knobs[i%knobs.length]
+  const read=pot?`analogRead(${pinLabel(pot)})`:''
+  if(device(p)==='servo')return `s${p}.write(${key?'digitalRead('+key+') ? 0 : ':''}${pot?'map('+read+', 0, 1023, 0, 180)':'90'});`
+  if(pot)return `analogWrite(${p}, ${key?'digitalRead('+key+') ? 0 : ':''}${read} / 4);`
+  return `digitalWrite(${p}, ${key?'!digitalRead('+key+')':'HIGH'});`
+ })
+ return {pins,sketch:sketchFor(pins,body)}
+}
+function editConnections(){
+ const selected=new Set(customLab().pins)
+ dialog.innerHTML='<h2>Компоненты</h2>'+Object.entries(pinGroups).map(([k,pins],i)=>`<h3>${['Кнопки','Регуляторы','Светодиоды','Приводы'][i]}</h3><div class="levels">${pins.map(p=>`<button data-p="${p}" aria-pressed="${selected.has(p)}">${pinLabel(p)}</button>`).join('')}</div>`).join('')+'<p class="limit"></p><button class="primary">Применить</button>'
+ const apply=dialog.querySelector('.primary')
+ function update(){
+  const error=selected.size>8?'На схеме помещается до восьми компонентов.':[...selected].some(p=>!boardInputs.includes(p))?'':'Добавьте хотя бы один выход.'
+  dialog.querySelector('.limit').textContent=error
+  apply.disabled=!!error
+ }
+ for(const btn of dialog.querySelectorAll('[data-p]'))btn.onclick=()=>{
+  const p=+btn.dataset.p
+  if(selected.has(p))selected.delete(p)
+  else selected.add(p)
+  btn.setAttribute('aria-pressed',selected.has(p))
+  update()
+ }
+ update()
+ apply.onclick=()=>{
+  const original=customLab().sketch
+  ui.customPins=Object.values(pinGroups).flat().filter(p=>selected.has(p))
+  if(ui.boardDrafts[5]===original)delete ui.boardDrafts[5]
+  save();openLab(5)
+ }
+ dialog.showModal()
+}
 function openLab(index=0){
  if(!main.querySelector('.labHost'))rememberScreen()
- const presets=['Маяк','Кнопка','Диммер','Серво','Автоматика']
+ const presets=labPresets
  dialog.close()
  main.innerHTML='<div class="labHost freeLab"><div class="bench"></div></div>'
  scrollTo(0,0)
- const c=circuit([4,2,3,5,6][index],[2,1,1,2,3][index],9)
+ const c=index===5?customLab():index>5?multiCircuit(index+1,3,true):circuit([4,2,3,5,6][index],[2,1,1,2,3][index],9)
  c.x=512;c.pressed=0
  if(!index)c.sketch=c.skeleton.split('void loop')[0]+'void loop() {\n  digitalWrite(9, HIGH);\n  delay(500);\n  digitalWrite(9, LOW);\n  delay(500);\n}'
  if(index===2)c.sketch=c.sketch.replace('void setup() {','void setup() {\n  Serial.begin(9600);').replace('void loop() {','void loop() {\n  Serial.println(analogRead(A0));')
  mountLab(main.querySelector('.bench'),null,c,index)
  const preset=main.querySelector('.preset')
- preset.innerHTML=presets[index]+icon('down')
+ preset.innerHTML='<span>'+(index===17?'Манипулятор':presets[index])+'</span>'+icon('down')
  preset.onclick=()=>{
-  dialog.innerHTML='<h2>Схемы</h2>'+presets.map((name,i)=>`<button class="row" onclick="openLab(${i})">${icon(['clock','check','wave','path','network'][i])} ${name} ${icon(index===i?'tick':'arrow')}</button>`).join('')
+  dialog.innerHTML='<h2>Схемы</h2>'+presets.map((name,i)=>`<button class="row" onclick="openLab(${i})">${icon(['clock','check','wave','path','network','brackets'][i]||illustrations.arduino.split(' ')[i])} ${name} ${icon(index===i?'tick':'arrow')}</button>`).join('')
   dialog.showModal()
  }
 }
 function mountLab(host,q,c=q.sketch,index){
  const wires=ui.boardPins??={}
- if(!q&&c.led&&[3,5,6,9,10,11].includes(wires[index]))c.pin=wires[index]
+ if(!q&&c.led&&pinGroups.led.includes(wires[index])){
+  c.pins[c.pins.indexOf(c.pin)]=wires[index]
+  c.pin=wires[index]
+ }
+ const knobs=c.pins.filter(p=>device(p)==='pot'),buttons=c.pins.filter(p=>device(p)==='button')
+ const leds=c.pins.filter(p=>device(p)==='led'),servos=c.pins.filter(p=>device(p)==='servo')
+ const signals=outputsOf(c)
+ let values=[c.x??512,256,768,c.pressed??0,0,0]
  host.innerHTML=`<section class="sim"><div class="between">
  ${q?'<button type="button" class="verify">Проверить</button>':button('Закрыть','androidBack()')+'<button type="button" class="preset"></button>'}
  <button type="button" class="run">Запустить</button></div>
  ${boardSVG(c,null,true)}
- ${c.pot?'<label>A0<input type="range" min="0" max="1023" aria-label="Регулятор"><b></b></label>':''}
+ ${knobs.map(p=>`<label>${pinLabel(p)}<input type="range" min="0" max="1023" aria-label="Регулятор ${pinLabel(p)}"><b></b></label>`).join('')}
  <output aria-live="off"></output></section>
- <pre class="serial" role="status"></pre>
+ ${index===5?'<button class="row" onclick="editConnections()">Настроить компоненты '+icon('arrow')+'</button>':''}
+ <pre class="serial"  role="status"></pre>
  <div class="codeHead"><b>Скетч</b>
  ${q?'':`<button class="icon reset" aria-label="Вернуть исходный код"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>`}
  <button class="icon copy" aria-label="Копировать код"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></svg></button></div>
  <div class="sketch"></div>
  <details><summary>Схема и выводы</summary>
  ${!q&&c.led?`<div class="levels wiring">${[3,5,6,9,10,11].map(p=>`<button aria-label="LED D${p}" aria-pressed="${c.pin===p}">D${p}</button>`).join('')}</div>`:''}
- Сигнальные линии Uno. ${c.button?'1 и 2 соединены внутри кнопки, как 3 и 4. При нажатии D2 соединяется с GND. Используйте INPUT_PULLUP. ':''}${c.pot?'На схеме крайние контакты 1 и 3 подключены к 5V и GND, движок 2 к A0. ':''}${c.led?`D${c.pin} через 330 Ом подключён к аноду A (длинная ножка). Катод K у плоской грани подключён к GND. `:''}${c.servo?'D8 идёт на S. Питание привода на схеме от отдельного источника 5V с общей землёй. Сверяйте распиновку по маркировке своего компонента. ':''}
+ Сигнальные линии Uno. ${buttons.length?'1 и 2 соединены внутри кнопки, как 3 и 4. При нажатии вход соединяется с GND. Используйте INPUT_PULLUP. ':''}${knobs.length?'На схеме крайние контакты 1 и 3 подключены к 5V и GND, движок 2 к аналоговому входу. ':''}${leds.length?`Каждый выход светодиода через 330 Ом подключён к аноду A (длинная ножка). Катод K у плоской грани подключён к GND. `:''}${servos.length?'Сигнальный вывод идёт на S. Питание привода на схеме от отдельного источника 5V с общей землёй. Сверяйте распиновку по маркировке своего компонента. ':''}
  Виртуальная плата запускает setup один раз, затем до 120 проходов loop. Без delay шаг равен 50 мс. Смена входа перезапускает скетч. Поддерживаются pinMode, digitalRead, digitalWrite, analogRead, analogWrite, map, constrain, millis, delay, Servo и Serial. Функции объявляйте до вызова.</details>`
  const get=s=>host.querySelector(s),run=get('.run'),verify=get('.verify'),serial=get('.serial')
- const slider=get('input'),key=get('.switch'),output=get('output')
- let x=c.x,b=c.pressed,worker,timer,animation,observer,checking=false,pending=false,dirty=false
+ const output=get('output')
+ const at=(p,selector)=>get(`[data-pin="${pinLabel(p)}"] ${selector}`)
+ const sliders=[...host.querySelectorAll('input[type=range]')]
+ let worker,timer,animation,observer,checking=false,pending=false,dirty=false
  const stop=(message='')=>{
   worker?.terminate();worker=null
   clearTimeout(timer);cancelAnimationFrame(animation);observer?.disconnect()
@@ -407,28 +603,35 @@ function mountLab(host,q,c=q.sketch,index){
   }
  }
  function refresh(){
-  if(slider){
-   slider.value=x;get('label b').textContent=x
-   get('.dial').setAttribute('transform','rotate('+(x/1023*270-135)+')')
-  }
-  if(key){
+  knobs.forEach((p,i)=>{
+   const x=values[boardInputs.indexOf(p)]
+   sliders[i].value=x;sliders[i].nextElementSibling.textContent=x
+   at(p,'.dial').setAttribute('transform','rotate('+(x/1023*270-135)+')')
+  })
+  for(const p of buttons){
+   const b=values[boardInputs.indexOf(p)],key=at(p,'.switch')
    key.setAttribute('aria-pressed',!!b)
-   key.setAttribute('aria-label',b?'Отпустить кнопку':'Нажать кнопку')
+   key.setAttribute('aria-label',(b?'Отпустить кнопку ':'Нажать кнопку ')+pinLabel(p))
   }
  }
- function paint([t,v,a]){
-  if(c.led){
-   get('.lamp').setAttribute('fill',v>0?'hsl(146 70% '+(28+v/9)+'%)':'#bce7c8')
-   get('.rays').setAttribute('opacity',v>0?1:0)
-  }
-  if(c.servo)get('.arm').setAttribute('transform','rotate('+(-Math.max(0,a))+')')
-  output.textContent=[c.led&&'D'+c.pin+' '+(v<0?'нет сигнала':Math.round(v/255*100)+'%'),c.servo&&'D8 '+(a<0?'нет сигнала':a+'°'),t+' мс'].filter(Boolean).join('　')
+ function paint([t,...states]){
+  const readings=signals.map((p,i)=>{
+   const v=states[i],servo=device(p)==='servo'
+   if(servo)at(p,'.arm').setAttribute('transform','rotate('+(-Math.max(0,v))+')')
+   else{
+    const hue=get(`[data-pin="D${p}"]`).dataset.hue
+    at(p,'.lamp').setAttribute('fill',`hsl(${hue} ${v>0?90:52}% ${v>0?30+v/10:82}%)`)
+    at(p,'.rays').setAttribute('opacity',v>0?1:0)
+   }
+   return pinLabel(p)+' '+(v<0?'нет сигнала':servo?v+'°':Math.round(v/255*100)+'%')
+  })
+  output.innerHTML=[...readings,t+' мс'].map(s=>'<span>'+s+'</span>').join(' ')
  }
  refresh()
  function simulate(){
   if(pending){dirty=true;return}
   pending=true
-  const cases=checking?(c.pot?[0,1,4,255,c.cut-1,c.cut,c.cut+1,511,512,1022,1023]:[0]).flatMap(v=>(c.button?[0,1]:[0]).map(k=>[v,k])):[[x,b]]
+  const cases=checking?boardCases(c):[values.slice()]
   worker.onmessage=({data})=>{
    clearTimeout(timer)
    pending=false
@@ -436,11 +639,11 @@ function mountLab(host,q,c=q.sketch,index){
    if(dirty){dirty=false;return simulate()}
    try{
     if(checking){
-     for(const [i,[v,k]] of cases.entries()){
+     for(const [i,inputs] of cases.entries()){
       const {frames}=parseFrames(data.outputs[i])
-      const error=checkCircuit(c,frames,v,k)
+      const error=checkCircuit(c,frames,inputs)
       if(error){
-       x=v;b=k;refresh();paint(frames[0])
+       values=inputs;refresh();paint(frames[0])
        stop(error);q.label=error
        return recordResult(false)
       }
@@ -485,7 +688,7 @@ function mountLab(host,q,c=q.sketch,index){
    worker.onerror=()=>stop('Не удалось запустить симулятор')
    observer=new MutationObserver(()=>{if(!host.isConnected)stop()})
    observer.observe(main,{childList:true})
-   worker.postMessage({lang:'Arduino',files:cppFiles,source:arduinoSource(field.value,c.pin)})
+   worker.postMessage({lang:'Arduino',files:cppFiles,source:arduinoSource(field.value,outputsOf(c))})
    simulate()
   }catch(e){stop(e.message)}
   finally{URL.revokeObjectURL(url)}
@@ -494,14 +697,14 @@ function mountLab(host,q,c=q.sketch,index){
   refresh()
   if(worker&&!checking)simulate()
  }
- if(slider)slider.oninput=()=>{x=+slider.value;change()}
- if(slider){
-  const dial=get('.dial').parentNode
-  dial.style.cursor='pointer'
-  dial.onclick=()=>{slider.value=x>=1023?0:Math.min(x+128,1023);slider.oninput()}
- }
- if(key){
-  key.onclick=()=>{b=1-b;change()}
+ knobs.forEach((p,i)=>{
+  const slider=sliders[i],slot=boardInputs.indexOf(p)
+  slider.oninput=()=>{values[slot]=+slider.value;change()}
+  at(p,'.knob').onclick=()=>{slider.value=values[slot]>=1023?0:Math.min(values[slot]+128,1023);slider.oninput()}
+ })
+ for(const p of buttons){
+  const key=at(p,'.switch'),slot=boardInputs.indexOf(p)
+  key.onclick=()=>{values[slot]=1-values[slot];change()}
   key.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();key.onclick()}}
  }
  run.onclick=()=>worker&&run.textContent==='Остановить'?stop('Остановлено'):startBoard(false)

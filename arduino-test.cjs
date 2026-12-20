@@ -12,8 +12,15 @@ const assert=require('node:assert/strict')
  await p.waitForSelector('.grid')
  await p.context().setOffline(true)
  await p.evaluate(()=>{
-  for(let n=1;n<=6;n++)for(let level=1;level<=3;level++)for(let i=0;i<30;i++){
+  for(let n=1;n<=courseSize("arduino");n++)for(let level=1;level<=3;level++)for(let i=0;i<30;i++){
    const q=arduinoQuestion(n,'complete',level)
+   const c=arduinoQuestion(n,'build',level).sketch
+   if(new Set(c.pins).size!==c.pins.length||!outputsOf(c).length)throw Error('Pins '+n)
+   const cases=boardCases(c)
+   for(const v of cases){
+    const out=c.expected(v,0)
+    if(out.length!==outputsOf(c).length||out.some(x=>!Number.isInteger(x)||x<0||x>255))throw Error('Signals '+n)
+   }
    if(!q.p.includes('___')||!q.accept(q.a)||q.accept('xyz'))throw Error(q.p)
    const wire=arduinoQuestion(n,'wire',level)
    if(!wire.choices.includes(wire.a)||!wire.p.includes('не подключено'))throw Error(wire.p)
@@ -45,6 +52,19 @@ const assert=require('node:assert/strict')
  await p.waitForTimeout(240)
  await p.screenshot({path:'preview/arduino-dark.png'})
  await p.evaluate(()=>document.documentElement.dataset.theme='Авто')
+ await p.locator('.preset').click()
+ await p.getByText('Своя схема',{exact:true}).click()
+ await p.getByText('Настроить компоненты').click()
+ for(const pin of [14,15,8,12])await p.locator('dialog [data-p="'+pin+'"]').click()
+ await p.locator('dialog .primary').click()
+ assert.equal(await p.locator('.board [data-pin]').count(),8)
+ await p.locator('[data-pin="D2"] .switch').click()
+ await p.locator('input[type=range]').first().fill('1023')
+ await run.click()
+ await p.waitForFunction(()=>document.querySelector('output').textContent.includes('D3 100% D5 0% D8 180° D12 0°'))
+ await p.locator('[data-pin="D4"] .switch').click()
+ await p.locator('input[type=range]').last().fill('512')
+ await p.waitForFunction(()=>document.querySelector('output').textContent.includes('D3 100% D5 50% D8 180° D12 90°'))
  await p.evaluate(()=>androidBack())
  for(const width of [320,360,390,430,820,1280]){
   await p.setViewportSize({width,height:820})
@@ -75,7 +95,7 @@ const assert=require('node:assert/strict')
  await p.getByText('Проверить',{exact:true}).click()
  assert.equal(await p.evaluate(()=>correctCount),1)
  await p.evaluate(()=>home())
- for(const n of [6,5,4,3,2,1]){
+ for(let n=18;n>=1;n--){
   await p.evaluate(n=>start(n,'build'),n)
   await p.locator('.pad textarea').fill(await p.evaluate(()=>current.a))
   await p.locator('.verify').scrollIntoViewIfNeeded()

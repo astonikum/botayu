@@ -134,7 +134,7 @@ function newQuestion(n){
  return practiceQuestion(subject,i,mode)
 }
 const illustrations={
- arduino:'bolt check wave clock path network',
+ arduino:'bolt check wave clock path network swap lines arrow split bot ruler wave graph target brackets table atom',
  coding:'fraction brackets lines lens code fraction split path target table lines brackets check ruler network swap bolt',
  ru:'lines lens book accent swap erase brackets check wave path split table erase lines pen network brackets accent split path lens swap book lines pen network pen wave',
  math:'tri arrow cube target network fraction brackets graph ruler clock graph target wave cube fraction money tri split table',

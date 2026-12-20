@@ -51,6 +51,7 @@ function home(){
  <button class="selector" onclick="subjectsMenu()" aria-label="Предмет"><small>${groupName}</small><b>${subjects[subject]} ${icon('down')}</b></button>
  <button class="hero" onclick="choose(0)"><small>${subject==='olcode'?'Алгоритмы и код':regionalMode?'ВсОШ РЭ':training?(coding?ui.lang:subjects[subject]):'ЕГЭ 1–'+count}</small><b>Смешанная<br>тренировка</b><span>Начать ${icon('arrow')}</span><img src="art.svg" alt=""></button>
  ${arcadeButtons()}
+ ${subject==='arduino'?arduinoMenu():''}
  ${coding?'<button class="row" onclick="start(0,\'debug\')">'+icon('lens')+' Найти ошибку'+icon('arrow')+'</button><button class="row" onclick="start(0,\'trace\')">'+icon('code')+' Что выведет код?'+icon('arrow')+'</button>'+libraryButton():''}
  ${regionalMode||training?'':`<button class="row" onclick="start(0,'variant')">Вариант из ${count} заданий ${icon('arrow')}</button>`}
  ${subject==='olcode'?olympiadLibrary():`<h2>По темам</h2><section class="grid">${cards.map((n,i)=>`<button class="card c${i%6}" onclick="choose(${n})"><span><i>${topicIcon(subject,n)}</i><small>${regionalMode?'РО':training?'№':'ЕГЭ'} ${n===28?'9–12':n}</small></span><b>${titleOf(n)}</b></button>`).join('')}</section>`}
@@ -181,12 +182,13 @@ function renderExercise(){
  q.chat??={turns:[],draft:''}
  const options=q.choices?q.choices.map(c=>`<button onclick="answer(this.textContent)">${escapeText(c)}</button>`).join(''):''
  const ask='<button type="button" class="discuss" onclick="chat()">Обсудить решение</button>'
- const form=q.extended?`<div class="actions">${ask}<button type="button" class="advance" onclick="advanceAI()">Пропустить</button></div>`:
+ const form=q.sketch?'<div class="labHost"></div>'+ask:q.extended?`<div class="actions">${ask}<button type="button" class="advance" onclick="advanceAI()">Пропустить</button></div>`:
  mode!=='easy'&&!q.choices?`<form><input required aria-label="Ответ" placeholder="${q.gap?'Фрагмент кода':subject==='math'||subject==='physics'?'Число или дробь':'Ваш ответ'}" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="actions"><button class="primary">Проверить</button>${race?'':ask}</div></form>`:race?'':ask
  page(q.fix?'Найти ошибку':titleOf(q.n),`${plan?`<div class="progress"><progress value="${solved}" max="${plan.length}"></progress><small>${solved+1} из ${plan.length}</small></div>`:''}<section class="exercise ${subject!=='ru'?'practice':q.id||q.n>=13?'exam':''}"><small>${q.hint||'ФИПИ '+q.id}</small><div class="prompt ${subject==='ru'&&!q.id&&q.n!==4&&!q.vowels?'context':''}">${q.p}</div><div class="answers ${q.vowels?'vowels':subject==='ru'&&q.n===8?'grammar':''}">${options}</div>${form}</section><footer class="sessionScore" role="status"></footer>`)
  updateScore()
  if(main.querySelector('form'))main.querySelector('form').onsubmit=e=>{e.preventDefault();answer(e.target.querySelector('input,textarea').value)}
  interact(q)
+ if(q.sketch)mountLab(main.querySelector('.labHost'),q)
  if(race)raceBar()
  if(q.repeated)main.querySelector('.exercise small').prepend('Повторение  ')
 }
@@ -214,6 +216,7 @@ function answer(value){
   if(subject==='it'&&[35,39].includes(q.n)||subject==='coding'&&[13,17].includes(q.n))return clean.replace(/ *(%|==|\+=|\*|;) */g,'$1')
   return clean.toLowerCase()
  }
+ if(q.fragment)return recordResult(q.accept(value))
  const lettersOK=subject!=='ru'||!q.id||q.n<9||q.n>12||checkLetters(q)
  const ok=lettersOK&&q.a.split('|').some(a=>valueKey(a)===valueKey(value))
  if(!lettersOK)q.label='Проверьте выделенные пропуски'

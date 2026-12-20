@@ -16,7 +16,7 @@ CREATE INDEX IF NOT EXISTS bytime ON results(stamp);
 """)
 hasher=PasswordHasher(memory_cost=32768,parallelism=1)
 limit=asyncio.Semaphore(3)
-subjects={'ru','it','math','physics','olmath','olphys','olcode','robot','coding','excel'}
+subjects={'ru','it','math','physics','olmath','olphys','olcode','robot','arduino','coding','excel'}
 mentor_model='deepseek-v4-flash'
 ai_slots=asyncio.Semaphore(3)
 def project_key():

@@ -82,6 +82,7 @@ const norm=s=>s.trim().toLowerCase().replaceAll('ё','е').replace(/[\s,]/g,'')
 function choose(n){
  const title=n?titleOf(n):'Смешанная тренировка'
  const modes=[]
+ if(subject==='arduino')return chooseArduino(n)
  if(subject==='coding'){
   modes.push(['exam',n?'Начать':'Все темы'],['debug','Найти ошибку'],['trace','Предсказать вывод'])
   if(n)modes.splice(1)
@@ -127,11 +128,13 @@ function newQuestion(n){
  if(n>27&&subject==='it')return extraQuestion(n)
  if(!deck.length)deck=practiceDeck(courses[subject],n,false)
  const i=deck.pop()
+ if(subject==='arduino')return arduinoQuestion(i,mode)
  if(mode==='gap')return codeGap(i)
  if(regional[subject]||subject==='physics')return {...courses[subject][i-1][3](),n:i}
  return practiceQuestion(subject,i,mode)
 }
 const illustrations={
+ arduino:'bolt check wave clock path network',
  coding:'fraction brackets lines lens code fraction split path target table lines brackets check ruler network swap bolt',
  ru:'lines lens book accent swap erase brackets check wave path split table erase lines pen network brackets accent split path lens swap book lines pen network pen wave',
  math:'tri arrow cube target network fraction brackets graph ruler clock graph target wave cube fraction money tri split table',

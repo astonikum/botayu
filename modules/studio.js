@@ -231,7 +231,8 @@ function interact(q){
   pre.classList.add('syntax')
   pre.innerHTML=lines.map(line=>`<button class="line" onclick="this.classList.toggle('marked')"><span>${highlight(line)}</span></button>`).join('')
  }
- const writesCode=q.fix||q.gap||subject==='coding'&&[13,17].includes(q.n)||subject==='it'&&[35,39].includes(q.n)
+ if(q.sketch)return
+ const writesCode=q.fragment||q.fix||q.gap||subject==='coding'&&[13,17].includes(q.n)||subject==='it'&&[35,39].includes(q.n)
  let field
  if(writesCode){
   const host=document.createElement('div')
@@ -490,7 +491,7 @@ function chat(){
   const text=raw.trim().slice(0,5000)
   if(!text||state.busy||!session||!state.ready)return
   const context='Задача '+question.slice(0,5500)+'\n'+(q.archive?'Условие и код ученика '+q.statement+'\n'+q.source:'Справочное решение '+q.r+' '+q.a)
-  const details=q.archive?'Практикум — '+ui.lang+' '+context:'Язык '+ui.lang+' — Предмет '+subjects[subject]+'\nТемы '+range(courseSize(subject),1).map(i=>i+' '+titleOf(i)).join(', ')+'\n'+context
+  const details=q.sketch?context+'\nСкетч ученика '+main.querySelector('.labHost textarea').value:q.archive?'Практикум — '+ui.lang+' '+context:'Язык '+(subject==='arduino'?'Arduino C++':ui.lang)+' — Предмет '+subjects[subject]+'\nТемы '+range(courseSize(subject),1).map(i=>i+' '+titleOf(i)).join(', ')+'\n'+context
   state.error=''
   state.busy=true
   state.turns.push({role:'user',content:text})

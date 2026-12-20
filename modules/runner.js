@@ -30,13 +30,20 @@ async function executeProgram(engine,{files,source,input,lang}){
   const headers='algorithm array bitset cassert cctype cerrno cfloat climits cmath complex cstdint cstdio cstdlib cstring ctime deque exception fstream functional iomanip ios iostream iterator limits list map memory numeric optional queue random regex set sstream stack stdexcept string string_view tuple type_traits unordered_map unordered_set utility variant vector'
   compiler.memfs.addDirectory('include/bits')
   compiler.memfs.addFile('include/bits/stdc++.h','#pragma once\n'+headers.split(' ').map(h=>'#include <'+h+'>').join('\n')+'\n')
+  if(lang==='Arduino'){
+   for(const name of ['Arduino.h','Servo.h'])compiler.memfs.addFile('include/'+name,'#pragma once\n')
+  }
   await compiler.compile({input:'main.cpp',contents:encode(source).buffer,obj:'main.o'})
   await compiler.link('main.o','main.wasm')
   const program=await WebAssembly.compile(compiler.memfs.getFileContents('main.wasm'))
-  output=''
-  compiler.memfs.setStdinStr(Array.from(encode(input),b=>String.fromCharCode(b)).join(''))
-  await compiler.run(program,'main.wasm')
-  return decoder.decode(Uint8Array.from(output,c=>c.charCodeAt(0)))
+  async function run(value){
+   output=''
+   compiler.memfs.setStdinStr(Array.from(encode(value),b=>String.fromCharCode(b)).join(''))
+   await compiler.run(program,'main.wasm')
+   return decoder.decode(Uint8Array.from(output,c=>c.charCodeAt(0)))
+  }
+  if(lang==='Arduino')return run
+  return await run(input)
  }catch(error){
   throw Error(output||error.message)
  }

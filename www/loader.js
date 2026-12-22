@@ -1,5 +1,5 @@
 const site='https://31.76.27.247'
-const coreVersion='0.7.1'
+const coreVersion='0.7.2'
 const pub='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDOh1q8oE6Rq6orA25cSbjpwQGcxg/sAlKLezRdVt75Ujyqiw8PwT5slEP8MoB69cqjtpgcU0+/inbk+b4c3jNA=='
 const bytes64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
 const packURL=site+'/modules/v4/'
@@ -39,15 +39,36 @@ function required(catalog,ids){
  if(selected.length!==ids.length)throw Error('Неизвестный модуль')
  return [...new Set([...catalog.before,...selected.flatMap(d=>d.files),...catalog.after])]
 }
-async function download(path,read,signal,size=0){
+async function download(path,read,signal){
  for(const base of mirrors){
+  const attempt=new AbortController()
+  let timer
+  function heartbeat(){
+   clearTimeout(timer)
+   timer=setTimeout(()=>attempt.abort(),30000)
+  }
   try{
-   const timeout=AbortSignal.timeout(30000+Math.ceil(size/65536)*1000)
-   const res=await fetch(base+path,{cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout})
-   if(res.ok)return await read(res)
+   heartbeat()
+   const res=await fetch(base+path,{cache:'no-store',signal:signal?AbortSignal.any([signal,attempt.signal]):attempt.signal})
+   if(res.ok)return await read(res,heartbeat)
   }catch{signal?.throwIfAborted()}
+  finally{clearTimeout(timer);attempt.abort()}
  }
  throw Error('Не удалось загрузить или проверить '+path)
+}
+async function readFile(res,heartbeat,{hash,size},progress){
+ const reader=res.body.getReader(),bytes=new Uint8Array(size)
+ let offset=0
+ while(true){
+  const {done,value}=await reader.read()
+  if(done)break
+  heartbeat()
+  bytes.set(value,offset)
+  offset+=value.length
+  progress(offset)
+ }
+ if(offset!==size)throw Error('Размер файла')
+ return verifiedFile(bytes.buffer,hash)
 }
 const checkEvery=15*60*1000
 const retryAfter=2*60*1000
@@ -120,23 +141,31 @@ async function changePack(id,remove=false){
    const missing=files.filter(name=>!active?.data[catalog.files[name].hash])
    const affected=next.filter(key=>required(catalog,[key]).some(name=>missing.includes(name)))
    if(missing.length){
-    transfer={ids:affected,done:0,total:missing.length,title:spec?'Загружаем '+spec.name:'Обновляем модули…'}
+    const total=missing.reduce((n,name)=>n+catalog.files[name].size,0)
+    transfer={ids:affected,done:0,total,title:spec?'Загружаем '+spec.name:'Обновляем модули'}
+    note(transfer.title)
     updateLabels()
    }
    for(const name of files){
     const {hash}=catalog.files[name]
     if(active?.data[hash])data[hash]=active.data[hash]
    }
-   let cursor=0
+   let cursor=0,painted=0
    async function worker(){
     while(cursor<missing.length){
      signal.throwIfAborted()
-     const name=missing[cursor++],{hash,size}=catalog.files[name]
-     data[hash]=await download(name+'.js',async res=>verifiedFile(await res.arrayBuffer(),hash),signal,size)
-     signal.throwIfAborted()
-     transfer.done++
-     transfer.title=(spec?'Загружаем '+spec.name:'Обновляем модули')+' ('+transfer.done+' из '+transfer.total+')'
-     note(transfer.title);updateLabels()
+     const name=missing[cursor++],file=catalog.files[name]
+     let received=0
+     function progress(offset){
+      signal.throwIfAborted()
+      transfer.done+=offset-received
+      received=offset
+      if(Date.now()-painted<250&&transfer.done!==transfer.total)return
+      painted=Date.now()
+      transfer.title=(spec?'Загружаем '+spec.name:'Обновляем модули')+' · '+sizeText(transfer.done)+' из '+sizeText(transfer.total)
+      note(transfer.title);updateLabels()
+     }
+     data[file.hash]=await download(name+'.js',(res,heartbeat)=>readFile(res,heartbeat,file,progress),signal)
     }
    }
    await Promise.all(Array.from({length:Math.min(4,missing.length)},worker))

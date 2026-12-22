@@ -9,6 +9,13 @@ const {local}=require('./module-test.cjs')
   const p=await b.newPage({serviceWorkers:'block',viewport:{width:390,height:844},hasTouch:true})
   p.setDefaultTimeout(9000)
   const requests=await local(p)
+  assert.deepEqual(await p.evaluate(async()=>{
+   const ticks=[]
+   const chunks=new ReadableStream({start(c){c.enqueue(new Uint8Array([97]));c.enqueue(new Uint8Array([98,99]));c.close()}})
+   const hash='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+   await readFile(new Response(chunks),()=>ticks.push('tick'),{hash,size:3},n=>ticks.push(n))
+   return ticks
+  }),['tick',1,'tick',3])
   await p.evaluate(()=>window.samePage=true)
   await p.getByLabel('Физика',{exact:true}).first().click()
   await p.waitForSelector('.grid')
@@ -41,6 +48,7 @@ const {local}=require('./module-test.cjs')
   await p.route('**/manifest-v4.json',route=>{
    manifest.revision++
    source=fs.readFileSync('modules/physics.js','utf8')+'\n// '+manifest.revision
+   manifest.files.physics.size=Buffer.byteLength(source)
    manifest.files.physics.hash=crypto.createHash('sha256').update(source).digest('hex')
    const body=JSON.stringify(manifest)
    const sig=crypto.sign('sha256',Buffer.from(body),{key:privateKey,dsaEncoding:'ieee-p1363'}).toString('base64')

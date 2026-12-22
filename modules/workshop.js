@@ -94,30 +94,9 @@ function openProblem(row){
  const q=current={archive:true,chat:{turns:[],draft:''},source:'',statement:task.text}
  page('Практикум',`<section class="exercise practice workshop"><small>${escapeText(origin+' '+id.split('/').at(-1)+'  '+tags.map(problemTag).join('  '))}</small><h2 class="prompt">${escapeText(name)}</h2>
  ${problemContent(task)}
- <div class="wrap languages"><button>Python</button><button>C++</button></div><div id="source"></div><div class="runPanel"></div><div class="actions"><button id="copy">Скопировать код</button><button class="discuss">Обсудить решение</button></div>
- <small id="draft"></small><a href="${problemLink(row)}" target="_blank" rel="noopener noreferrer">Источник</a></section>`)
- let code
- function selectLanguage(lang){
-  ui.lang=lang
-  save()
-  for(const button of main.querySelectorAll('.languages button'))button.setAttribute('aria-pressed',button.textContent===lang)
-  q.source=localStorage.getItem(draftKey())||''
-  code=editor(main.querySelector('#source'),q.source,text=>{
-   if(q.source===text)return
-   q.source=text
-   try{localStorage.setItem(draftKey(),text)}catch{main.querySelector('#draft').textContent='Нет места для черновика. Скопируйте код.'}
-  })
-  runPanel(main.querySelector('.runPanel'),code,task.tests)
- }
- for(const button of main.querySelectorAll('.languages button'))button.onclick=()=>{
-  if(button.textContent!==ui.lang)selectLanguage(button.textContent)
- }
- selectLanguage(ui.lang)
+ ${programControls(true)}<a href="${problemLink(row)}" target="_blank" rel="noopener noreferrer">Источник</a></section>`)
+ mountProgram(q,draftKey,task.tests)
  main.querySelector('.discuss').onclick=()=>chat()
- main.querySelector('#copy').onclick=async e=>{
-  const b=e.currentTarget
-  try{await navigator.clipboard.writeText(code.value);b.textContent='Скопировано'}catch{code.select();b.textContent='Выделено'}
- }
 }
 function problemContent({text,tests=[],images=[]}){
  const sections=text.split(/^(Условие|Ввод|Вывод|Ограничения|Пояснение)\s*$/m)

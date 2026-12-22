@@ -25,7 +25,10 @@ function mixSix(rows,isReplace){
 }
 function russianSet(n){
  const ids=n===0?range(27,1):n===28?[9,10,11,12]:[n]
- const sets=ids.map(i=>i<13?indexed.filter(q=>keys[q.id]?.[0]===i):i===27?indexed.filter(q=>q.text.includes('Напишите сочинение')&&q.passage).map(q=>({...q,essay:true})):extraRussian[i-13].slice(2).map(([p,a,r])=>({custom:{p,a,r,n:i,unordered:i>=15&&i<=23&&i!==22,hint:'ЕГЭ № '+i}})))
+ const sets=ids.map(i=>byTopic[i]?.length?[...byTopic[i]]:i===27?indexed.filter(q=>q.text.includes('Напишите сочинение')&&q.passage).map(q=>({...q,essay:true})):extraRussian[i-13].slice(2).map(([p,a,r])=>({custom:{p,a,r,n:i,unordered:i>=15&&i<=23&&i!==22,hint:'ЕГЭ № '+i}})))
+ if(ids.includes(16))for(const [p,a,r] of extraRussian[3].slice(2)){
+  sets[ids.indexOf(16)].push({custom:{p,a,r,n:16,unordered:true,hint:'Тренировка ЕГЭ № 16'}})
+ }
  if(n===6||!n){
   const k=ids.indexOf(6)
   const more=drills[6].filter(x=>x[2]).map(([p,a,,r])=>({custom:{p:'Замените неверно употреблённый глагол. Запишите правильное слово.<p>'+p+'</p>',a,r,n:6,hint:'Тренировка ЕГЭ № 6'}}))
@@ -34,6 +37,11 @@ function russianSet(n){
  return n===0||n===28?shuffle(sets.map(pick)):n===6?sets[0]:shuffle(sets[0])
 }
 const indexed=bank.map(([id,text,opts,passage])=>({id,text,opts,passage,search:norm(plain([id,text,...opts,passage].join(' ')))}))
+const byTopic={}
+for(const q of indexed)if(keys[q.id]){
+ const n=keys[q.id][0]
+ ;(byTopic[n]??=[]).push(q)
+}
 const paronymErrors={
  '76164B':'ПАМЯТНЫМ','125B45':'СЛОВЕСНОМ','DFDB41':'НЕСТЕРПИМЫМ','950247':'ТЕХНИЧНОГО',
  '963449':'КОННЫХ','9F9A43':'ГОДОВАЛЫЙ','EECE4A':'НЕТЕРПИМОЙ','E17E48':'ДВОЙСТВЕННУЮ',
@@ -58,7 +66,7 @@ function markup(q){
 }
 function exam(q){
  const [n,a,r]=keys[q.id]
- return {n,a,r,p:markup(q),id:q.id,unordered:!!q.opts.length||n===18}
+ return {n,a,r,p:markup(q),id:q.id,unordered:!!q.opts.length||[15,17,18,19,20].includes(n)}
 }
 function findMistake(n,item,correct){
  const others=shuffle(drills[n].filter(row=>row!==item && row[1]!==item[1] && row[2]!==item[2]))

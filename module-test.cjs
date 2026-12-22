@@ -44,6 +44,63 @@ if(require.main===module)(async()=>{
     home()
    }
   },id)
+  if(id==='ru'){
+   await p.evaluate(()=>{
+    for(const n of [13,15,17,18,19,20]){
+     const rows=russianSet(n)
+     if(rows.length<(n===13?14:50)||rows.some(q=>!q.id||!exam(q).r))throw Error('ФИПИ '+n)
+     start(n,'exam')
+     if(n!==13){
+      for(const digit of current.a)main.querySelector('[data-index="'+digit+'"]').click()
+      if(main.querySelector('input').value!==current.a)throw Error('Выбор цифр')
+     }
+     home()
+    }
+   })
+  }
+  if(['physics','math','it'].includes(id)){
+   await p.getByText('Задачи ФИПИ 2026').click()
+   await p.evaluate(()=>{
+    for(const row of fipi[subject])answer(current.a)
+    if(correctCount!==fipi[subject].length)throw Error('Демоверсия')
+    home()
+   })
+  }
+  if(id==='robot'){
+   assert(await p.evaluate(()=>robotTopics.flatMap(row=>row[2]).sort((a,b)=>a-b).join()===range(courseSize(subject),1).join()&&robotAnswers.length===courseSize(subject)))
+   await p.setViewportSize({width:390,height:844})
+   await p.screenshot({path:'/tmp/robot07.png',fullPage:true,animations:'disabled'})
+   await p.locator('.card').first().click()
+   await p.evaluate(()=>{answer(current.a);if(correctCount!==1)throw Error('Робот');androidBack()})
+  }
+  if(id==='coding'){
+   await p.context().setOffline(true)
+   await p.getByText('Песочница').click()
+   for(const [lang,code] of [['Python','print(int(input()) * 2)'],['C++','#include <bits/stdc++.h>\nint main(){ int n; std::cin >> n;\n  std::cout << n * 2;\n}']]){
+    await p.getByText(lang,{exact:true}).filter({visible:true}).first().click()
+    await p.locator('.pad textarea').fill(code)
+    await p.locator('.runPanel textarea').fill('21')
+    await p.locator('.runPanel button').click()
+    await p.locator('.runPanel pre').filter({hasText:'42'}).waitFor({timeout:40000})
+   }
+   for(const width of [320,360,390,430,820,1280]){
+    await p.setViewportSize({width,height:844})
+    for(const theme of ['Светлая','Тёмная']){
+     assert(await p.evaluate(theme=>{ui.theme=theme;apply();return document.body.scrollWidth<=innerWidth},theme))
+     if(width===390)await p.screenshot({path:'/tmp/sandbox-'+theme+'.png',fullPage:true,animations:'disabled'})
+    }
+   }
+   await p.evaluate(()=>androidBack())
+   await p.getByText('Песочница').click()
+   assert.match(await p.locator('.pad textarea').inputValue(),/std::cin/)
+   await p.locator('.languages button').first().click()
+   assert.match(await p.locator('.pad textarea').inputValue(),/print/)
+   await p.locator('.pad textarea').fill('while True: pass')
+   await p.locator('.runPanel button').click()
+   await p.getByText('Остановить',{exact:true}).click()
+   await p.getByText('Остановлено',{exact:true}).waitFor()
+   await p.context().setOffline(false)
+  }
   if(id==='olcode'){
    await p.evaluate(()=>problemBank('',true))
    assert(await p.evaluate(()=>!directory.some(d=>d.id==='problems')))

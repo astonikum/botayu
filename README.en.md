@@ -16,11 +16,11 @@ Choose a subject, then pick a topic or start a mixed session. After a mistake, r
 
 | Subject | Practice |
 | --- | --- |
-| Russian language | Review spelling, stress, grammar, and vocabulary. Search 2,140 questions from [FIPI’s public question bank](https://ege.fipi.ru/bank/index.php?proj=AF0ED3F2557F8FFC4C06F80B6803FD26). Of these, 446 have offline answer keys and explanations. |
+| Russian language | Review spelling, stress, grammar, and vocabulary. Search 2,140 questions from [FIPI’s public question bank](https://ege.fipi.ru/bank/index.php?proj=AF0ED3F2557F8FFC4C06F80B6803FD26). Of these, 738 have offline answer keys and explanations. |
 | Advanced mathematics | Work through 19 topics or take a full practice set. The app checks numerical answers for questions 1–12. For questions 13–19, discuss your reasoning with the in-task assistant. |
 | Computer science | Practice all 27 question types. Exercises that normally require separate files use small datasets shown on screen. |
 | Physics | Practice 26 topics with numerical answers and written reasoning. |
-| Regional Olympiads | Explore 18 adapted [Olympiad problems](https://vos.olimpiada.ru/tasks) in mathematics, physics, programming and robotics. |
+| Regional Olympiads | Explore 37 adapted [Olympiad problems](https://vos.olimpiada.ru/tasks) in mathematics, physics, programming and robotics. |
 | Programming | Choose Python or C++ in Settings. Trace loops, predict output, and fill in missing expressions. |
 | Excel | Read tables, write formulas, and practice cell references, filtering, and sorting. Exercises use Russian Excel function names. |
 

@@ -103,3 +103,37 @@ function runPanel(host,code,tests=[]){
   finally{URL.revokeObjectURL(url)}
  }
 }
+
+function sandbox(){
+ rememberScreen()
+ page('Песочница',`<section class="exercise practice workshop">${programControls(false)}</section>`)
+ main.querySelector('header button').onclick=androidBack
+ mountProgram({},()=>storageKey+':sandbox:'+ui.lang)
+}
+function programControls(discuss){
+ return `<div class="wrap languages"><button>Python</button><button>C++</button></div><div id="source"></div><div class="runPanel"></div><div class="actions"><button id="copy">Скопировать код</button>${discuss?'<button class="discuss">Обсудить решение</button>':''}</div>
+ <small id="draft"></small>`
+}
+function mountProgram(q,draftKey,tests){
+ let code
+ function selectLanguage(lang){
+  ui.lang=lang
+  save()
+  for(const button of main.querySelectorAll('.languages button'))button.setAttribute('aria-pressed',button.textContent===lang)
+  q.source=localStorage.getItem(draftKey())||''
+  code=editor(main.querySelector('#source'),q.source,text=>{
+   if(q.source===text)return
+   q.source=text
+   try{localStorage.setItem(draftKey(),text)}catch{main.querySelector('#draft').textContent='Нет места для черновика. Скопируйте код.'}
+  })
+  runPanel(main.querySelector('.runPanel'),code,tests)
+ }
+ for(const button of main.querySelectorAll('.languages button'))button.onclick=()=>{
+  if(button.textContent!==ui.lang)selectLanguage(button.textContent)
+ }
+ selectLanguage(ui.lang)
+ main.querySelector('#copy').onclick=async e=>{
+  const b=e.currentTarget
+  try{await navigator.clipboard.writeText(code.value);b.textContent='Скопировано'}catch{code.select();b.textContent='Выделено'}
+ }
+}

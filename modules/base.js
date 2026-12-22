@@ -1,4 +1,4 @@
-const courses={},guides={},regionalTasks={}
+const fipi={},courses={},guides={},regionalTasks={}
 const subjects=Object.fromEntries(directory.map(d=>[d.id,d.name]))
 const groups={}
 const regional={}
@@ -102,6 +102,10 @@ function choose(n){
  dialog.showModal()
 }
 function newQuestion(n){
+ if(mode==='fipi'){
+  const [topic,p,a,r]=fipi[subject][n]
+  return {n:topic,p,a,r,numeric:true,hint:'ФИПИ  Демоверсия 2026'}
+ }
  if(subject==='ru'){
   if(mode==='easy'||mode==='write'){
    const ids=n===0?range(12,1):n===28?[9,10,11,12]:[n]

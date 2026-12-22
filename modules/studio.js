@@ -38,7 +38,7 @@ function updates(){
  page('Загрузки',`${moduleList(true)}
 
  <h2>Ботаю ${coreVersion}</h2>
- ${web?`<button class="primary" onclick="location.reload()">Обновить веб-версию</button>`:url&&/^https:\/\/31\.76\.27\.247\/releases\/[a-zA-Z0-9._-]+$/.test(url)&&info.version!==coreVersion?`<a class="row" href="${url}">Обновить приложение</a>`:''}`)
+ ${web?`<button class="primary" onclick="location.reload()">Обновить веб-версию</button>`:url&&/^https:\/\/31\.76\.27\.247\/releases\/[a-zA-Z0-9._-]+$/.test(url)&&(info.androidVersion||info.version)!==coreVersion?`<a class="row" href="${url}">Обновить приложение</a>`:''}`)
 }
 async function request(path,data,auth=session){
  const headers={}

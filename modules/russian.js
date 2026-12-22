@@ -26,9 +26,6 @@ function mixSix(rows,isReplace){
 function russianSet(n){
  const ids=n===0?range(27,1):n===28?[9,10,11,12]:[n]
  const sets=ids.map(i=>byTopic[i]?.length?[...byTopic[i]]:i===27?indexed.filter(q=>q.text.includes('Напишите сочинение')&&q.passage).map(q=>({...q,essay:true})):extraRussian[i-13].slice(2).map(([p,a,r])=>({custom:{p,a,r,n:i,unordered:i>=15&&i<=23&&i!==22,hint:'ЕГЭ № '+i}})))
- if(ids.includes(16))for(const [p,a,r] of extraRussian[3].slice(2)){
-  sets[ids.indexOf(16)].push({custom:{p,a,r,n:16,unordered:true,hint:'Тренировка ЕГЭ № 16'}})
- }
  if(n===6||!n){
   const k=ids.indexOf(6)
   const more=drills[6].filter(x=>x[2]).map(([p,a,,r])=>({custom:{p:'Замените неверно употреблённый глагол. Запишите правильное слово.<p>'+p+'</p>',a,r,n:6,hint:'Тренировка ЕГЭ № 6'}}))

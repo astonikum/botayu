@@ -145,7 +145,6 @@ def atcoder(node):
     return extract(root,'https://atcoder.jp/',tests)
 
 
-translations = json.loads(Path('scripts/short-ru.json').read_text())
 contests = {}
 for site, key, name, *_ in index:
     if site=='ACMP':
@@ -188,13 +187,6 @@ for site, key, name, *_ in index:
             statements[key] = atcoder(deepcopy(base))
 statements.update(json.loads((pages/'jag.json').read_text()))
 statements = {k:v for k,v in statements.items() if v}
-for key,entry in statements.items():
-    short = translations.get(key.split('/')[-1])
-    if short:
-        figures = ['[Рисунок '+str(n+1)+']' for n in range(len(entry.get('images',[])))]
-        if figures:
-            short[0]+='\n'+'\n'.join(figures)
-        entry['text'] = short[0]+'\nВвод\n'+short[1]+'\nВывод\n'+short[2]
 assert set(statements).issubset({row[1] for row in index})
 assert len(statements)>=11137, 'Incomplete offline collection'
 assert sum(k.isdigit() for k in statements)==1000

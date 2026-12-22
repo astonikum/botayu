@@ -41,7 +41,7 @@ function page(title,body,side=''){
 let previousScreen
 function home(){
  stopVoice();stopRace()
- if(statusInfo.started&&statusInfo.ready>statusInfo.started)return location.reload()
+ if(typeof loadScripts!=='function'&&statusInfo.started&&statusInfo.ready>statusInfo.started)return location.reload()
  previousScreen=null
  dialog.close()
  const groupName=section(subject),regionalMode=!!regional[subject],coding=subject==='coding',training=groupName==='Тренировки'
@@ -216,6 +216,7 @@ function answer(value){
  if(!norm(value)||dialog.open)return
  const q=current
  const valueKey=s=>{
+  if(subject==='ru'&&q.id&&q.n===14)return s.trim().toLowerCase().replaceAll('ё','е').replace(/[\s,]+/g,' ')
   if(subject==='ru')return q.vowels?s:(q.n>=13&&q.n<=14?s.trim().toLowerCase().replace(/\s+/g,' '):q.unordered?[...norm(s)].sort().join(''):norm(s))
   const clean=s.trim().replace(/\s+/g,' ')
   if((subject==='excel'||subject==='it'&&q.n>=40)&&q.a.startsWith('='))return clean.replaceAll(' ','').toUpperCase()
@@ -225,7 +226,9 @@ function answer(value){
  if(q.numeric)return recordResult(equalNumber(value,q.a))
  if(q.fragment)return recordResult(q.accept(value))
  const lettersOK=subject!=='ru'||!q.id||q.n<9||q.n>12||checkLetters(q)
- const ok=lettersOK&&q.a.split('|').some(a=>valueKey(a)===valueKey(value))
+ const accepted=q.a.split('|')
+ if(subject==='ru'&&q.id&&q.n===14)accepted.push(q.a.replace(' ',''))
+ const ok=lettersOK&&accepted.some(a=>valueKey(a)===valueKey(value))
  if(!lettersOK)q.label='Проверьте выделенные пропуски'
  else if(q.id&&q.n>=9&&q.n<=12)delete q.label
  recordResult(q.fix?fixMatches(q,value):q.gap?checkGap(value,q):subject==='math'||subject==='physics'?equalNumber(value,q.a):ok)

@@ -9,11 +9,22 @@ const {local}=require('./module-test.cjs')
   const p=await b.newPage({serviceWorkers:'block',viewport:{width:390,height:844},hasTouch:true})
   p.setDefaultTimeout(9000)
   const requests=await local(p)
+  await p.evaluate(()=>window.samePage=true)
   await p.getByLabel('Физика',{exact:true}).first().click()
   await p.waitForSelector('.grid')
   await p.waitForFunction(()=>!checking&&lastCheck)
   await p.evaluate(()=>updates())
   assert.match(await p.locator('.updatePanel').innerText(),/Следующая проверка/)
+  assert.deepEqual(await p.evaluate(async()=>{
+   await changePack('robot')
+   const count=courseSize('robot')
+   await changePack('robot',true)
+   const remaining=[...installed]
+   await changePack('robot')
+   const restored=courseSize('robot')===count&&count>0&&subject==='robot'
+   await changePack('robot',true)
+   return [window.samePage,remaining,restored,subject,!!document.querySelector('.packManager')]
+  }),[true,['physics'],true,'physics',true])
   const manifest=JSON.parse(require('./modules/manifest-v4.json').body)
   const {publicKey,privateKey}=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'})
   const key=publicKey.export({type:'spki',format:'der'}).toString('base64')
@@ -26,7 +37,7 @@ const {local}=require('./module-test.cjs')
     return JSON.parse(record.body)
    }
   },key)
-  let bad=false,source
+  let bad=false,source,hold=false
   await p.route('**/manifest-v4.json',route=>{
    manifest.revision++
    source=fs.readFileSync('modules/physics.js','utf8')+'\n// '+manifest.revision
@@ -36,6 +47,7 @@ const {local}=require('./module-test.cjs')
    return route.fulfill({json:{body,sig,fixture:true}})
   })
   await p.route('**/physics.js',async route=>{
+   if(hold)return
    await new Promise(resolve=>setTimeout(resolve,300))
    await route.fulfill({body:bad?'bad':source})
   })
@@ -53,6 +65,14 @@ const {local}=require('./module-test.cjs')
   assert.equal(await p.locator('form input').inputValue(),'123')
   assert(!requests.includes('modules/problems.js'))
   assert(await p.evaluate(()=>nextCheck-Date.now()>14*60000))
+  hold=true
+  await p.evaluate(()=>{updates();refresh()})
+  await p.waitForSelector('.updatePanel progress')
+  await p.getByLabel('Удалить Физика').click()
+  await p.locator('.erase').click()
+  await p.waitForSelector('h1')
+  assert.equal(await p.evaluate(()=>packStore()),undefined)
+  assert(await p.evaluate(()=>window.samePage))
   console.log('Update, rollback, reconnect and draft checks passed')
  }finally{await b.close()}
 })()

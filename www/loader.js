@@ -1,5 +1,5 @@
 const site='https://31.76.27.247'
-const coreVersion='0.7.0'
+const coreVersion='0.7.1'
 const pub='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDOh1q8oE6Rq6orA25cSbjpwQGcxg/sAlKLezRdVt75Ujyqiw8PwT5slEP8MoB69cqjtpgcU0+/inbk+b4c3jNA=='
 const bytes64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
 const packURL=site+'/modules/v4/'
@@ -11,8 +11,7 @@ async function verifyPack({body,sig}){
  if(pack.format!==4)throw Error('Формат модуля')
  return pack
 }
-async function verifiedFile(response,hash){
- const data=await response.arrayBuffer()
+async function verifiedFile(data,hash){
  const digest=await crypto.subtle.digest('SHA-256',data)
  if(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')!==hash)throw Error('Хеш')
  return data
@@ -40,12 +39,13 @@ function required(catalog,ids){
  if(selected.length!==ids.length)throw Error('Неизвестный модуль')
  return [...new Set([...catalog.before,...selected.flatMap(d=>d.files),...catalog.after])]
 }
-async function download(path,read){
+async function download(path,read,signal,size=0){
  for(const base of mirrors){
   try{
-   const res=await fetch(base+path,{cache:'no-store',signal:AbortSignal.timeout(30000)})
+   const timeout=AbortSignal.timeout(30000+Math.ceil(size/65536)*1000)
+   const res=await fetch(base+path,{cache:'no-store',signal:signal?AbortSignal.any([signal,timeout]):timeout})
    if(res.ok)return await read(res)
-  }catch{}
+  }catch{signal?.throwIfAborted()}
  }
  throw Error('Не удалось загрузить или проверить '+path)
 }
@@ -63,7 +63,7 @@ function updatePanel(){
  const timing=[lastCheck?'Проверено '+clockLabel(lastCheck):'',nextCheck?'Следующая проверка в '+clockLabel(nextCheck):''].filter(Boolean).join('<br>')
  return `<div class="between"><strong role="status">${escapeText(title)}</strong><button onclick="refresh()" ${checking||statusInfo.busy?'disabled':''}>Проверить</button></div>
  ${transfer?`<progress aria-label="Загрузка файлов" max="${transfer.total}" value="${transfer.done}"></progress>`:''}
- <small>${timing}</small>${statusInfo.ready?'<small>Новая версия применится при выходе на главный экран.</small>':''}`
+ <small>${timing}</small>${statusInfo.ready?'<small>Новая версия применится при следующем запуске.</small>':''}`
 }
 function updateLabels(){
  const panel=document.querySelector('.updatePanel')
@@ -81,27 +81,34 @@ function schedule(delay){
  checkTimer=setTimeout(refresh,delay)
  updateLabels()
 }
-function applyAtHome(){
- if(statusInfo.ready&&document.querySelector('main > .selector')&&!document.querySelector('dialog[open]'))location.reload()
-}
+let operation
+const loaded=new Set()
 function note(text){
  statusInfo.text=text
  document.querySelectorAll('.packNote').forEach(el=>el.textContent=text)
 }
 async function changePack(id,remove=false){
- if(statusInfo.busy)return
+ if(operation){
+  if(!remove||operation.remove)return
+  operation.abort()
+  transfer=null
+ }
+ const controller=operation=new AbortController()
+ controller.remove=remove
+ const {signal}=controller
  const spec=directory.find(d=>d.id===id)
  statusInfo.busy=true
  updateLabels()
- document.querySelectorAll('.moduleRow button').forEach(b=>b.disabled=true)
+ document.querySelectorAll('.moduleRow button:not(.remove)').forEach(b=>b.disabled=true)
  try{
   await navigator.locks.request('botayu-pack-write',async()=>{
+   signal.throwIfAborted()
    const saved=await packStore()
    if(saved?.manifest?.sig!==active?.manifest?.sig||JSON.stringify(saved?.ids)!==JSON.stringify(active?.ids)){
     checkError='Загрузки изменились в другой вкладке. Обновите страницу.';note(checkError)
     return
    }
-   const requested=remove?installed.filter(x=>x!==id):id?[...new Set([...installed,id])]:installed
+   const requested=remove?active.ids.filter(x=>x!==id):id?[...new Set([...installed,id])]:installed
    const manifest=remove?active.manifest:pack.manifest
    const catalog=await verifyPack(manifest)
    const replacements=new Map(catalog.modules.filter(d=>d.replaces).map(d=>[d.replaces,d.id]))
@@ -110,7 +117,7 @@ async function changePack(id,remove=false){
    if(remove)delete updated[id]
    for(const old of replacements.keys())delete updated[old]
    const files=required(catalog,next)
-   const missing=files.filter(name=>!saved?.data[catalog.files[name].hash])
+   const missing=files.filter(name=>!active?.data[catalog.files[name].hash])
    const affected=next.filter(key=>required(catalog,[key]).some(name=>missing.includes(name)))
    if(missing.length){
     transfer={ids:affected,done:0,total:missing.length,title:spec?'Загружаем '+spec.name:'Обновляем модули…'}
@@ -118,33 +125,50 @@ async function changePack(id,remove=false){
    }
    for(const name of files){
     const {hash}=catalog.files[name]
-    if(saved?.data[hash])data[hash]=await verifiedFile(new Response(saved.data[hash]),hash)
-    else{
-     const target=catalog.modules.find(m=>next.includes(m.id)&&m.files.includes(name))
-     transfer.title='Загружаем '+(target?.name||'общие файлы')+' ('+(transfer.done+1)+' из '+transfer.total+')'
+    if(active?.data[hash])data[hash]=active.data[hash]
+   }
+   let cursor=0
+   async function worker(){
+    while(cursor<missing.length){
+     signal.throwIfAborted()
+     const name=missing[cursor++],{hash,size}=catalog.files[name]
+     data[hash]=await download(name+'.js',async res=>verifiedFile(await res.arrayBuffer(),hash),signal,size)
+     signal.throwIfAborted()
+     transfer.done++
+     transfer.title=(spec?'Загружаем '+spec.name:'Обновляем модули')+' ('+transfer.done+' из '+transfer.total+')'
      note(transfer.title);updateLabels()
-     data[hash]=await download(name+'.js',res=>verifiedFile(res,hash))
-     transfer.done++;updateLabels()
     }
    }
+   await Promise.all(Array.from({length:Math.min(4,missing.length)},worker))
+   signal.throwIfAborted()
    for(const key of affected)updated[key]=Date.now()
    const snapshot={manifest,ids:next,data,updated}
    await packStore(next.length?snapshot:null)
-   active=snapshot
-   if(id){
-    if(!remove)sessionStorage.openPack=id
-    else sessionStorage.showDownloads='1'
-    location.reload()
-   }else{
-    if(missing.length||statusInfo.ready)statusInfo.ready=catalog.revision
-    note('')
-    applyAtHome()
-   }
+   active=next.length?snapshot:undefined
+   installed=next
+   if(signal.aborted)return
+   note('')
+   if(remove){
+    if(!next.length)return emptyView()
+    if(!hasPack(subject)){subject=ui.subject=next[0];save()}
+    const y=scrollY
+    updates();scrollTo(0,y)
+   }else if(id){
+    await loadScripts(catalog)
+    openModule(id)
+   }else if(missing.length||statusInfo.ready)statusInfo.ready=catalog.revision
   })
  }catch(e){
+  if(signal.aborted)return
+  controller.abort()
   checkError='Изменения не сохранены. '+e.message
   note(checkError)
- }finally{transfer=null;statusInfo.busy=false;updateLabels();document.querySelectorAll('.moduleRow button').forEach(b=>b.disabled=false)}
+ }finally{
+  if(operation===controller){
+   operation=null;transfer=null;statusInfo.busy=false;updateLabels()
+   document.querySelectorAll('.moduleRow button').forEach(b=>b.disabled=false)
+  }
+ }
 }
 function sizeText(n){return n<1048576?Math.ceil(n/1024)+' КБ':(n/1048576).toFixed(1)+' МБ'}
 const packSymbols={
@@ -235,7 +259,7 @@ async function refresh(){
   if(!installed.length)emptyView()
   else if(pack.revision>JSON.parse(active.manifest.body).revision){
    await changePack()
-   if(!checkError&&document.querySelector('.packManager')&&!document.querySelector('dialog[open]')){
+   if(!operation&&!checkError&&document.querySelector('.packManager')&&!document.querySelector('dialog[open]')){
     const y=scrollY
     updates()
     scrollTo(0,y)
@@ -249,6 +273,21 @@ async function refresh(){
   checking=false
   schedule(checkError?retryAfter:checkEvery)
  }
+}
+async function loadScripts(catalog,verify=false){
+ const names=required(catalog,installed).filter(name=>!loaded.has(name))
+ const files=await Promise.all(names.map(name=>{
+  const {hash}=catalog.files[name],data=active.data[hash]
+  return verify?verifiedFile(data,hash):data
+ }))
+ for(const [i,name] of names.entries()){
+  const el=document.createElement('script')
+  el.src=URL.createObjectURL(new Blob([files[i]],{type:'text/javascript'}))
+  try{await new Promise((ok,no)=>{el.onload=ok;el.onerror=no;document.head.append(el)})}
+  finally{URL.revokeObjectURL(el.src);el.remove()}
+  loaded.add(name)
+ }
+ if(!names.includes('registry')&&typeof registerCourses==='function')registerCourses()
 }
 async function boot(){
  if(location.origin===site&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(console.warn)
@@ -264,27 +303,12 @@ async function boot(){
   statusInfo.started=pack.revision
  }
  if(!installed.length)emptyView()
- else{
-  const files=await Promise.all(required(pack,installed).map(name=>{
-   const hash=pack.files[name].hash
-   return verifiedFile(new Response(active.data[hash]),hash)
-  }))
-  for(const data of files){
-   const el=document.createElement('script')
-   el.src=URL.createObjectURL(new Blob([data],{type:'text/javascript'}))
-   try{await new Promise((ok,no)=>{el.onload=ok;el.onerror=no;document.head.append(el)})}
-   finally{URL.revokeObjectURL(el.src)}
-  }
-  if(sessionStorage.openPack&&hasPack(sessionStorage.openPack))openModule(sessionStorage.openPack)
-  else if(sessionStorage.showDownloads)updates()
- }
- delete sessionStorage.openPack;delete sessionStorage.showDownloads
+ else await loadScripts(pack,true)
  refresh()
  window.addEventListener('online',refresh)
  document.addEventListener('visibilitychange',()=>{
   if(!document.hidden&&Date.now()>=nextCheck)refresh()
  })
- document.addEventListener('close',applyAtHome,true)
 }
 boot().catch(err=>{
  console.warn(err)

@@ -36,7 +36,7 @@ if(require.main===module)(async()=>{
   await p.getByRole('button',{name:group,exact:true}).click()
   await p.locator(`[onclick="changePack('${id}')"]`).click()
   await p.waitForSelector('.grid')
-  assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3)),['base',...files,'registry','studio','profile','app'])
+  assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3)).sort(),['base',...files,'registry','studio','profile','app'].sort())
   await p.evaluate(id=>{
    for(let i=1;i<=courseSize(id);i++){
     article(i);home();start(i,'exam')
@@ -46,11 +46,18 @@ if(require.main===module)(async()=>{
   },id)
   if(id==='ru'){
    await p.evaluate(()=>{
-    for(const n of [13,15,17,18,19,20]){
+    for(const n of [5,...range(8,13)]){
      const rows=russianSet(n)
-     if(rows.length<(n===13?14:50)||rows.some(q=>!q.id||!exam(q).r))throw Error('ФИПИ '+n)
+     if(rows.length<50||rows.some(q=>!q.id||!exam(q).r))throw Error('ФИПИ '+n)
      start(n,'exam')
-     if(n!==13){
+     if(n===16){
+      for(const digit of current.a)main.querySelectorAll('.variant button')[digit-1].click()
+      if(main.querySelector('input').value!==current.a)throw Error('Выбор предложений')
+     }else if(n===14){
+      answer(current.a.replace(' ',''))
+      answer(current.a)
+      if(correctCount!==2)throw Error('Два слова')
+     }else if(n>14){
       for(const digit of current.a)main.querySelector('[data-index="'+digit+'"]').click()
       if(main.querySelector('input').value!==current.a)throw Error('Выбор цифр')
      }

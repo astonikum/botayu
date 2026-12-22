@@ -1,3 +1,9 @@
+for(const [id,task] of Object.entries(practiceNotes)){
+ const short=shortRussian[id.split('/').pop()]
+ if(!short)continue
+ const figures=(task.images||[]).map((_,i)=>'[Рисунок '+(i+1)+']')
+ task.text=[short[0],...figures,'Ввод',short[1],'Вывод',short[2]].join('\n')
+}
 const localProblems=problemIndex.filter(row=>practiceNotes[row[1]]?.text)
 const hasSamples=row=>!!practiceNotes[row[1]].tests?.length
 const problemTags={

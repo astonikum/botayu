@@ -2,6 +2,8 @@ const fs=require('node:fs'),crypto=require('node:crypto')
 const dir='modules/'
 const key=fs.readFileSync(process.env.BOTAYU_SIGNING_KEY)
 const modules=require('../modules/catalog.json')
+const translations=require('../scripts/short-ru.json')
+fs.writeFileSync(dir+'translations.js','const shortRussian='+JSON.stringify(translations)+'\n')
 const before=['base'],after=['registry','studio','profile','app']
 const files={}
 for(const name of new Set([...before,...modules.flatMap(m=>m.files),...after])){

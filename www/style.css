@@ -1,6 +1,6 @@
 :root{--bg:#faf9f5;--ink:#242421;--soft:#ecebe5;--dim:#696964;--panel:white;color-scheme:light}
-:root[data-theme=Тёмная]{--bg:#1a1b1b;--ink:#f7f6ef;--soft:#323334;--dim:#b9b9b8;--panel:#252625;color-scheme:dark}
-@media(prefers-color-scheme:dark){:root[data-theme=Авто]{--bg:#1a1b1b;--ink:#f7f6ef;--soft:#323334;--dim:#b9b9b8;--panel:#252625;color-scheme:dark}}
+:root[data-theme=Тёмная]{--bg:#141419;--ink:#f7f6fc;--soft:#303039;--dim:#bcbac9;--panel:#222229;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root[data-theme=Авто]{--bg:#141419;--ink:#f7f6fc;--soft:#303039;--dim:#bcbac9;--panel:#222229;color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;color:var(--ink);background:var(--bg);line-height:1.5;overflow-wrap:anywhere}
 main{max-width:920px;margin:auto;padding:calc(10px + env(safe-area-inset-top)) 5% calc(32px + env(safe-area-inset-bottom))}
@@ -334,34 +334,37 @@ dialog .topicGrid .card[aria-current]{box-shadow:inset 0 0 0 2px currentColor}
 .updatePanel small{display:block;margin-top:.35rem}
 [data-updated]:empty{display:none}
 
-/* Размываем только закреплённую шапку. У карточек статичные блики. */
+/* Блики статичны, размытие только в шапке. */
 :root:not([data-theme=Контраст]){
- --edge:inset 0 1px 1px #ffffff52,inset 0 0 0 1px #70629615,0 3px 8px #37255409;
- --shine:linear-gradient(155deg,#ffffff21,transparent 58%,#9676eb0d);
+ --edge:inset 0 1px 1px #ffffff60,inset 0 0 0 1px #70629614,0 2px 6px #37255408;
+ --shine:linear-gradient(145deg,#ffffff54,transparent 70%);
+ --banner:linear-gradient(115deg,#ffecaa,#ffdb79);
 }
-:root:not([data-theme=Контраст]) body{
- background-image:radial-gradient(ellipse at 90% 0,#a896ff29,transparent 58%),radial-gradient(ellipse at 5% 22%,#ffb77420,transparent 55%);
- background-size:100% 720px;background-repeat:no-repeat
+:root:is([data-theme=Тёмная],[data-theme=Полночь]){
+ --edge:inset 0 1px 0 #ffffff0f,inset 0 0 0 1px #ffffff09;
+ --shine:linear-gradient(145deg,#ffffff0a,transparent 75%);
+ --banner:linear-gradient(115deg,#382f57,#675199);
+ --on-card:#f7f5ff;--caption:#dcdaea;
+ --violet:#383052;--green:#203e35;--peach:#493128;--blue:#233951;--pink:#472c40;--lime:#363d25
 }
+@media(prefers-color-scheme:dark){:root[data-theme=Авто]{
+ --edge:inset 0 1px 0 #ffffff0f,inset 0 0 0 1px #ffffff09;
+ --shine:linear-gradient(145deg,#ffffff0a,transparent 75%);
+ --banner:linear-gradient(115deg,#382f57,#675199);
+ --on-card:#f7f5ff;--caption:#dcdaea;
+ --violet:#383052;--green:#203e35;--peach:#493128;--blue:#233951;--pink:#472c40;--lime:#363d25
+}}
 :root:not([data-theme=Контраст]) :is(.hero,.packSummary){
- background-image:radial-gradient(ellipse at 90% 110%,#c7abff,transparent 44%),radial-gradient(ellipse at 4% 0,#fff5bc,transparent 62%),linear-gradient(115deg,#ffe287,#ffcf67 60%,#ff9974);
- box-shadow:inset 0 1px 2px #fff9,0 4px 10px #d98b4517
+ background-image:var(--banner);color:var(--on-card,#252525);box-shadow:var(--edge)
 }
+:root:not([data-theme=Контраст]) :is(.hero,.packSummary,.card) small{color:var(--caption,#393936)}
+:root:not([data-theme=Контраст]) .hero span{background:var(--on-card,#252525);color:var(--bg)}
 :root:not([data-theme=Контраст]) .card{
- background-image:radial-gradient(ellipse at 8% 0,#ffffff80,transparent 76%),linear-gradient(140deg,transparent 50%,#9073fa20);
- box-shadow:inset 0 1px 1px #fff9,inset 0 0 0 1px #543b8810,0 3px 7px #3924640a
+ background-image:var(--shine);color:var(--on-card,#252525);box-shadow:var(--edge)
 }
-:where(.arcade button,.row,.entry,.answers button,.subjects button,.actions button,.primary,.editor,.hero span,.languages button){box-shadow:var(--edge)}
-:root:not([data-theme=Контраст]) :is(.arcade button,.row,.entry,.answers button,.subjects button,.actions button,.primary,.hero span,.languages button,.packTiles .moduleOpen,.editbar){
- background-image:var(--shine)
-}
+:where(.arcade button,.row,.entry,.answers button,.subjects button,.actions button,.primary,.editor,.languages button,dialog){box-shadow:var(--edge)}
 :where(:root:not([data-theme=Контраст])) :is(.arcade button,.packTiles .moduleOpen){
- background-color:color-mix(in srgb,var(--panel) 76%,transparent);
- box-shadow:var(--edge)
-}
-:root:not([data-theme=Контраст]) dialog{
- background-image:linear-gradient(145deg,#b399ff1c,transparent 50%,#ffb07312);
- box-shadow:inset 0 1px 1px #ffffff61,0 10px 36px #16112626
+ background-color:var(--panel);box-shadow:var(--edge)
 }
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
  @media not (prefers-reduced-transparency:reduce){
@@ -371,3 +374,9 @@ dialog .topicGrid .card[aria-current]{box-shadow:inset 0 0 0 2px currentColor}
   }
  }
 }
+.card.c0{background-color:var(--violet,#ddd6fc)}
+.card.c1{background-color:var(--green,#d3ebd9)}
+.card.c2{background-color:var(--peach,#ffdbca)}
+.card.c3{background-color:var(--blue,#cfe6fc)}
+.card.c4{background-color:var(--pink,#f8d7e5)}
+.card.c5{background-color:var(--lime,#e6ecc5)}

@@ -32,6 +32,28 @@ const {local}=require('./module-test.cjs')
    await changePack('robot',true)
    return [window.samePage,remaining,restored,subject,!!document.querySelector('.packManager')]
   }),[true,['physics'],true,'physics',true])
+  await p.evaluate(()=>document.querySelector('main').insertAdjacentHTML('beforeend','<div id="installer"></div>'))
+  for(const [ua,platform] of [['Android','Android-arm64.apk'],['Macintosh','macOS-arm64.dmg'],['Windows NT','Windows-x64-setup.exe']]){
+   const calls=await p.evaluate(async({ua,platform})=>{
+    const calls=[]
+    Object.defineProperty(navigator,'userAgent',{value:ua,configurable:true})
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>calls.push([cmd,args])}
+    window.BotayuInstall={postMessage(cmd){calls.push(cmd);this.onmessage({data:'ok'})}}
+    statusInfo.core={release:'0.10.0',installers:{[platform]:'test'}}
+    renderInstaller()
+    await document.querySelector('#installer button').onclick()
+    for(const release of ['0.1.0',coreVersion,'../file','1.2.3/evil']){
+     statusInfo.core.release=release
+     renderInstaller()
+     if(document.querySelector('#installer').childElementCount)throw Error('Invalid version')
+    }
+    delete navigator.userAgent
+    delete window.__TAURI_INTERNALS__
+    delete window.BotayuInstall
+    return calls
+   },{ua,platform})
+   assert.deepEqual(calls,[['install_update',{version:'0.10.0',sig:'test'}],...(ua==='Android'?['open']:[])])
+  }
   const manifest=JSON.parse(require('./modules/manifest-v4.json').body)
   const {publicKey,privateKey}=crypto.generateKeyPairSync('ec',{namedCurve:'prime256v1'})
   const key=publicKey.export({type:'spki',format:'der'}).toString('base64')

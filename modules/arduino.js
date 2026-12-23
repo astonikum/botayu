@@ -745,10 +745,17 @@ function mountLab(host,q,c=q.sketch,index){
   }
   askStep()
  }
- function startBoard(check){
+ async function startBoard(check){
   stop();monitor.hidden=true;output.textContent='';notice(check?'Проверка…':'Компиляция…')
   checking=check
   if(verify)verify.disabled=check
+  if(typeof needFile==='function'){
+   run.disabled=true
+   try{await needFile('cppRuntime')}
+   catch{return stop('Не удалось открыть компилятор')}
+   finally{run.disabled=false}
+   if(!host.isConnected)return
+  }
   const script=`let ready
    async function compile(data){
     const engine=${cppEngine},execute=${executeProgram}

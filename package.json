@@ -10,6 +10,7 @@
   "type": "commonjs",
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",
+    "esbuild": "^0.28.2",
     "playwright": "^1.66.0"
   }
 }

@@ -32,13 +32,55 @@ const marks={
  split:'M3 12h8l5-6h5m-10 6 5 6h5'
 }
 function topicIcon(id,n){return icon(illustrations[id]?.split(' ')[n-1]||'book')}
+function installerPlatform(){
+ const ua=navigator.userAgent
+ return /Android/.test(ua)?'Android-arm64.apk':/Windows/.test(ua)?'Windows-x64-setup.exe':/Macintosh/.test(ua)?'macOS-arm64.dmg':null
+}
+function newerRelease(version){
+ if(!/^\d+\.\d+\.\d+$/.test(version))return false
+ const current=coreVersion.split('.').map(Number)
+ const difference=version.split('.').map((n,i)=>Number(n)-current[i]).find(n=>n!==0)
+ return difference>0
+}
+let installing=false
+function renderInstaller(){
+ const host=document.querySelector('#installer')
+ if(!host)return
+ const info=statusInfo.core,platform=installerPlatform()
+ const version=info?.release||info?.androidVersion
+ host.replaceChildren()
+ if(!platform||!newerRelease(version))return
+ const sig=info.installers?.[platform]
+ const native=typeof launchInstaller==='function'&&window.__TAURI_INTERNALS__&&sig
+ const action=document.createElement(native?'button':'a')
+ action.className='row'
+ action.textContent=installing?'Загружаем обновление…':'Обновить приложение до '+version
+ if(native){
+  action.disabled=installing
+  action.onclick=async()=>{
+   if(installing)return
+   installing=true
+   renderInstaller()
+   let error
+   try{await launchInstaller(version,sig,platform)}
+   catch(e){error=typeof e==='string'?e:'Не удалось запустить установщик'}
+   finally{installing=false;renderInstaller()}
+   const message=document.querySelector('#installer small')
+   if(error&&message)message.textContent=error
+  }
+ }else{
+  action.href=site+'/releases/Botayu-'+version+'-'+platform
+  action.textContent='Скачать обновление '+version
+ }
+ const error=document.createElement('small')
+ error.setAttribute('role','status')
+ host.append(action,error)
+}
 function updates(){
- const info=statusInfo.core,web=location.origin===site
- const url=info?.[/Android/.test(navigator.userAgent)?'android':'mac']
  page('Загрузки',`${moduleList(true)}
-
  <h2>Ботаю ${coreVersion}</h2>
- ${web?`<button class="primary" onclick="location.reload()">Обновить веб-версию</button>`:url&&/^https:\/\/31\.76\.27\.247\/releases\/[a-zA-Z0-9._-]+$/.test(url)&&(info.androidVersion||info.version)!==coreVersion?`<a class="row" href="${url}">Обновить приложение</a>`:''}`)
+ ${location.origin===site?'<button class="primary" onclick="location.reload()">Обновить веб-версию</button>':'<div id="installer"></div>'}`)
+ renderInstaller()
 }
 async function request(path,data,auth=session){
  const headers={}

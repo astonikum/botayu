@@ -36,7 +36,7 @@ if(require.main===module)(async()=>{
   await p.getByRole('button',{name:group,exact:true}).click()
   await p.locator(`[onclick="changePack('${id}')"]`).click()
   await p.waitForSelector('.grid')
-  assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3)).sort(),['base',...files,'registry','studio','profile','app'].sort())
+  assert.deepEqual(req.filter(x=>x.startsWith('modules/')&&x.endsWith('.js')).map(x=>x.slice(8,-3).replace(/^ui\//,"")).sort(),['base',...files,'registry','studio','profile','app'].sort())
   await p.evaluate(id=>{
    for(let i=1;i<=courseSize(id);i++){
     article(i);home();start(i,'exam')
@@ -81,6 +81,9 @@ if(require.main===module)(async()=>{
    await p.evaluate(()=>{answer(current.a);if(correctCount!==1)throw Error('Робот');androidBack()})
   }
   if(id==='coding'){
+   assert(req.includes('modules/ui/app.js'))
+   assert(await p.evaluate(()=>!loaded.has('cppRuntime')&&!loaded.has('pythonRuntime')))
+
    await p.context().setOffline(true)
    await p.getByText('Песочница').click()
    for(const [lang,code] of [['Python','print(int(input()) * 2)'],['C++','#include <bits/stdc++.h>\nint main(){ int n; std::cin >> n;\n  std::cout << n * 2;\n}']]){

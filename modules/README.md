@@ -17,3 +17,7 @@ npm test
 Обновите файлы в GitHub и в каталоге сервера `/opt/botayu/www/modules/v4/`. Манифест публикуйте последним. В случае ошибки загрузки приложение использует копию из GitHub. Закрытый ключ нельзя размещать на сервере раздачи или в Git.
 
 Модуль olcode включает индекс [ACMP](https://acmp.ru/index.asp?main=tasks) и [AtCoder Problems](https://github.com/kenkoooo/AtCoderProblems/blob/main/doc/api.md), условия и открытые примеры. Индекс собирается через `python3 scripts/problems.py CACHE`. Для сборки условий нужен lxml и команда `python3 scripts/statements.py PAGES CACHE/codecat1 ASSETS`. В PAGES хранятся страницы ACMP под именами acmp-НОМЕР и страницы tasks_print под идентификаторами соревнований AtCoder. Отдельные страницы AtCoder имеют имена single-ID, а извлечённые из сборников PDF условия и примеры лежат в jag.json. В ASSETS хранятся иллюстрации с именем по SHA-256 исходного URL.
+
+## Сборка интерфейса
+
+Исходник загрузчика находится в `scripts/loader.js`. Команда подписи запускает `scripts/compile-ui.cjs` через esbuild. Она записывает готовый загрузчик в `www/loader.js` и подготовленные модули в `modules/ui/`. Не редактируйте эти файлы вручную. Исходные модули по прежним адресам нужны версиям до 0.7.5. Публикуйте оба набора перед манифестом. При изменении оболочки обновляйте имя кэша в `www/sw.js`.

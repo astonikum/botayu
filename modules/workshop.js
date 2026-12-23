@@ -101,6 +101,14 @@ function openProblem(row){
  page('Практикум',`<section class="exercise practice workshop"><small>${escapeText(origin+' '+id.split('/').at(-1)+'  '+tags.map(problemTag).join('  '))}</small><h2 class="prompt">${escapeText(name)}</h2>
  ${problemContent(task)}
  ${programControls(true)}<a href="${problemLink(row)}" target="_blank" rel="noopener noreferrer">Источник</a></section>`)
+ const pictures=main.querySelectorAll('img[data-figure]')
+ if(pictures.length)needFile('figures').then(()=>{
+  for(const img of pictures){
+   const src=problemImages[task.images?.[img.dataset.figure]]
+   if(src)img.src=src
+   else img.replaceWith(img.alt+' (см. источник)')
+  }
+ }).catch(()=>{for(const img of pictures)img.replaceWith(img.alt+' (см. источник)')})
  mountProgram(q,draftKey,task.tests)
  main.querySelector('.discuss').onclick=()=>chat()
 }
@@ -109,6 +117,7 @@ function problemContent({text,tests=[],images=[]}){
  function block(title,value){
   if(!value.trim())return ''
   const body=escapeText(value.trim()).replace(/\[Рисунок (\d+)\]/g,(label,n)=>{
+   if(typeof needFile==='function')return `<img alt="${label}" data-figure="${n-1}">`
    const src=problemImages[images[n-1]]
    return src?`<img alt="${label}" src="${src}">`:label+' (см. источник)'
   })

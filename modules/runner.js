@@ -73,11 +73,19 @@ function runPanel(host,code,tests=[]){
   result.onclick=()=>result.hidden=true
   result.textContent=message
  }
- button.onclick=()=>{
+ button.onclick=async()=>{
   if(worker)return finish('Остановлено')
   result.hidden=false
   if(!code.value.trim())return finish('Введите программу')
   const python=ui.lang==='Python'
+  result.textContent=python?'Выполнение…':'Компиляция и запуск…'
+  if(typeof needFile==='function'){
+   button.disabled=true
+   try{await needFile(python?'pythonRuntime':'cppRuntime')}
+   catch{return finish('Не удалось открыть компилятор')}
+   finally{button.disabled=false}
+   if(!button.isConnected)return
+  }
   const engine=python?pythonEngine:cppEngine
   const script=`onmessage=({data})=>(${executeProgram})(${engine},data).then(output=>postMessage({output}),error=>postMessage({error:error.message}))`
   const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}))
@@ -88,7 +96,6 @@ function runPanel(host,code,tests=[]){
    })
    observer.observe(document.body,{childList:true,subtree:true})
    button.textContent='Остановить'
-   result.textContent=python?'Выполнение…':'Компиляция и запуск…'
    const input=field.value
    worker.onmessage=({data})=>{
     if(data.error)return finish(data.error)

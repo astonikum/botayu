@@ -11,6 +11,7 @@ const assert=require('node:assert/strict')
  await p.locator("[onclick=\"changePack('arduino')\"]").click()
  await p.waitForSelector('.grid')
  await p.context().setOffline(true)
+ await p.evaluate(()=>needFile('cppRuntime'))
 
  await p.evaluate(()=>{if(benchLessons.length!==courseSize('arduino'))throw Error('lessons')})
  for(let group=0;group<10;group++){

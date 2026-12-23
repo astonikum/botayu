@@ -11,7 +11,7 @@ const {webkit}=require('playwright')
   const ids=directory.map(d=>d.id),data={}
   for(const name of required(pack,ids)){
    const hash=pack.files[name].hash
-   data[hash]=await verifiedFile(await (await fetch(packURL+name+'.js')).arrayBuffer(),hash)
+   data[hash]=await verifiedFile(await (await fetch(packURL+(pack.files[name].path||name)+'.js')).arrayBuffer(),hash)
   }
   await packStore({ids,manifest:pack.manifest,data})
  })

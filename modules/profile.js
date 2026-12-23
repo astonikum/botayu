@@ -213,6 +213,13 @@ function leaders(){
 // Ship styles with the signed module so installed native shells receive them too.
 const profileStyles=document.createElement('style')
 profileStyles.textContent=`
+.updatePanel button{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;font-size:0}
+.updatePanel button::before{
+ content:"";width:22px;height:22px;background:currentColor;
+ --refresh:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 10a8.2 8.2 0 1 0-1.1 6M20 4v6h-6'/%3E%3C/svg%3E");
+ -webkit-mask:var(--refresh) center/contain no-repeat;mask:var(--refresh) center/contain no-repeat
+}
+#installer small:not(:empty){display:block;color:var(--dim);margin-top:.5rem}
 .difficulty{display:inline-flex;vertical-align:middle;gap:2px;white-space:nowrap;margin-right:8px;color:#dc9218}
 .difficulty svg,.row .difficulty svg:last-child{display:inline;width:15px;height:15px;fill:currentColor;stroke:currentColor;margin:0}
 .row .difficulty{margin-left:auto;margin-right:0}

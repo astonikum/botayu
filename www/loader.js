@@ -1,5 +1,5 @@
 const site='https://31.76.27.247'
-const coreVersion='0.7.2'
+const coreVersion='0.7.3'
 const pub='MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDOh1q8oE6Rq6orA25cSbjpwQGcxg/sAlKLezRdVt75Ujyqiw8PwT5slEP8MoB69cqjtpgcU0+/inbk+b4c3jNA=='
 const bytes64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
 const packURL=site+'/modules/v4/'

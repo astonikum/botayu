@@ -1,5 +1,5 @@
 const shell='botayu-web-06'
-const assets=['/','/index.html','/loader.js','/style.css','/art.svg']
+const assets=['/','/index.html','/loader.js','/style.css','/art.svg','/icon.png']
 self.addEventListener('install',event=>event.waitUntil(caches.open(shell).then(cache=>cache.addAll(assets))))
 self.addEventListener('activate',event=>event.waitUntil(Promise.all([self.clients.claim(),caches.delete('botayu-web-04')])))
 self.addEventListener('fetch',event=>{

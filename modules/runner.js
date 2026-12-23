@@ -114,18 +114,38 @@ function programControls(discuss){
  return `<div class="wrap languages"><button>Python</button><button>C++</button></div><div id="source"></div><div class="runPanel"></div><div class="actions"><button id="copy">Скопировать код</button>${discuss?'<button class="discuss">Обсудить решение</button>':''}</div>
  <small id="draft"></small>`
 }
+const cppTemplate='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}'
 function mountProgram(q,draftKey,tests){
  let code
  function selectLanguage(lang){
   ui.lang=lang
   save()
   for(const button of main.querySelectorAll('.languages button'))button.setAttribute('aria-pressed',button.textContent===lang)
-  q.source=localStorage.getItem(draftKey())||''
+  q.source=localStorage.getItem(draftKey())||(lang==='C++'?cppTemplate:'')
   code=editor(main.querySelector('#source'),q.source,text=>{
    if(q.source===text)return
    q.source=text
    try{localStorage.setItem(draftKey(),text)}catch{main.querySelector('#draft').textContent='Нет места для черновика. Скопируйте код.'}
   })
+  if(lang==='C++'){
+   const caret=cppTemplate.indexOf('\n    return')
+   if(q.source===cppTemplate)code.setSelectionRange(caret,caret)
+   const reset=document.createElement('button')
+   reset.setAttribute('aria-label','Сбросить код C++')
+   reset.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>'
+   main.querySelector('#source .editbar').prepend(reset)
+   reset.onclick=()=>{
+    dialog.innerHTML='<h2>Вернуть шаблон C++?</h2>Текущий код будет заменён.<div class="actions"><button onclick="dialog.close()">Отмена</button><button>Сбросить</button></div>'
+    dialog.querySelector('button:last-child').onclick=()=>{
+     dialog.close()
+     code.value=cppTemplate
+     code.setSelectionRange(caret,caret)
+     code.oninput()
+     code.focus()
+    }
+    dialog.showModal()
+   }
+  }
   runPanel(main.querySelector('.runPanel'),code,tests)
  }
  for(const button of main.querySelectorAll('.languages button'))button.onclick=()=>{

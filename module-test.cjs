@@ -18,7 +18,7 @@ module.exports={local}
 if(require.main===module)(async()=>{
  const config=require('./src-tauri/tauri.conf.json')
  const dist='src-tauri/'+config.build.frontendDist
- assert.deepEqual(fs.readdirSync(dist).filter(f=>!f.startsWith('.')).sort(),['art.svg','index.html','loader.js','style.css','sw.js','version.json'])
+ assert.deepEqual(fs.readdirSync(dist).filter(f=>!f.startsWith('.')).sort(),['art.svg','icon.png','index.html','loader.js','style.css','sw.js','version.json'])
  const kernel=['loader.js','index.html','style.css'].map(f=>fs.readFileSync(dist+'/'+f,'utf8')).join('\n')
  for(const d of require('./modules/catalog.json')){
   assert(!kernel.includes(d.name)&&!kernel.includes(d.group),d.id)

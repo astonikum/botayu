@@ -100,7 +100,7 @@ function openProblem(row){
  const q=current={archive:true,chat:{turns:[],draft:''},source:'',statement:task.text}
  page('Практикум',`<section class="exercise practice workshop"><small>${escapeText(origin+' '+id.split('/').at(-1)+'  '+tags.map(problemTag).join('  '))}</small><h2 class="prompt">${escapeText(name)}</h2>
  ${problemContent(task)}
- ${programControls(true)}<a href="${problemLink(row)}" target="_blank" rel="noopener noreferrer">Источник</a></section>`)
+ <a href="${problemLink(row)}" target="_blank" rel="noopener noreferrer">Источник</a></section>`)
  const pictures=main.querySelectorAll('img[data-figure]')
  if(pictures.length)needFile('figures').then(()=>{
   for(const img of pictures){
@@ -124,9 +124,15 @@ function problemContent({text,tests=[],images=[]}){
   return `<section><h3>${title}</h3><div>${body}</div></section>`
  }
  let body=block('Условие',sections[0])
- for(let i=1;i<sections.length;i+=2)body+=block(sections[i],sections[i+1])
+ let input='',output=''
+ for(let i=1;i<sections.length;i+=2){
+  const html=block(sections[i],sections[i+1])
+  if(sections[i]==='Ввод')input+=html
+  else if(sections[i]==='Вывод')output+=html
+  else body+=html
+ }
  const samples=tests.map(([input,output],i)=>`<details ${i?'':'open'}><summary>Пример ${i+1}</summary>
  <div class="sample"><div><small>Ввод</small><pre>${escapeText(input)}</pre></div>
  <div><small>Вывод</small><pre>${escapeText(output)}</pre></div></div></details>`).join('')
- return `<div class="abstract">${body}</div>${samples}`
+ return `<div class="abstract">${body}</div>${programControls({samples,input,output})}`
 }

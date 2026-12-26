@@ -87,11 +87,13 @@ if(require.main===module)(async()=>{
    await p.context().setOffline(true)
    await p.getByText('Песочница').click()
    for(const [lang,code] of [['Python','print(int(input()) * 2)'],['C++','#include <bits/stdc++.h>\nint main(){ int n; std::cin >> n;\n  std::cout << n * 2;\n}']]){
+    await p.locator('#tab-sourceCode').click()
     await p.getByText(lang,{exact:true}).filter({visible:true}).first().click()
     await p.locator('.pad textarea').fill(code)
-    await p.locator('.runPanel textarea').fill('21')
-    await p.locator('.runPanel button').click()
-    await p.locator('.runPanel pre').filter({hasText:'42'}).waitFor({timeout:40000})
+    await p.locator('#tab-input').click()
+    await p.locator('#input textarea').fill('21')
+    await p.locator('.programArea>.primary').click()
+    await p.locator('#output pre').filter({hasText:'42'}).waitFor({timeout:40000})
    }
    for(const width of [320,360,390,430,820,1280]){
     await p.setViewportSize({width,height:844})
@@ -106,7 +108,7 @@ if(require.main===module)(async()=>{
    await p.locator('.languages button').first().click()
    assert.match(await p.locator('.pad textarea').inputValue(),/print/)
    await p.locator('.pad textarea').fill('while True: pass')
-   await p.locator('.runPanel button').click()
+   await p.locator('.programArea>.primary').click()
    await p.getByText('Остановить',{exact:true}).click()
    await p.getByText('Остановлено',{exact:true}).waitFor()
    await p.context().setOffline(false)
@@ -115,14 +117,20 @@ if(require.main===module)(async()=>{
    await p.evaluate(()=>problemBank('',true))
    assert(await p.evaluate(()=>!directory.some(d=>d.id==='problems')))
    await p.locator('.entry').first().click()
+   await p.locator('#tab-samples').click()
+   await p.locator('.sample + button').first().click()
+   assert(await p.locator('#input').isVisible())
+   const sample=await p.locator('#input textarea').inputValue()
+   assert.equal(sample,await p.locator('.sample pre').first().textContent())
    for(const [lang,program] of [
     ['Python','print(sum(map(int,input().split())))'],
     ['C++','#include <bits/stdc++.h>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}']
    ]){
+    await p.locator('#tab-sourceCode').click()
     await p.locator('.languages').getByText(lang,{exact:true}).click()
     await p.locator('.pad textarea').fill(program)
-    await p.locator('.runPanel button').click()
-    await p.locator('.runPanel pre').filter({hasText:'Вывод совпал с примером'}).waitFor()
+    await p.locator('.programArea>.primary').click()
+    await p.locator('#output pre').filter({hasText:'Вывод совпал с примером'}).waitFor()
    }
    await p.evaluate(()=>androidBack())
    assert.equal(await p.locator('#count').innerText(),'Найдено задач '+await p.evaluate(()=>localProblems.filter(hasSamples).length))

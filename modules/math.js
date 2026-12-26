@@ -9,9 +9,6 @@ function probability(p,hundredths,r){
  const v=hundredths/100
  return task(p,decimal(v),r,[1-v,v/2,v+.01,v-.01,v+.02,v-.02,v+.03].filter(x=>x>=0&&x<=1).map(decimal))
 }
-function drawing(label,body){
- return `<svg class="figure" viewBox="0 0 300 160" role="img" aria-label="${label}">${body}</svg>`
-}
 function coordinatePlot(points,labels){
  const x=i=>30+30*i,y=j=>76-14*j
  const lines=range(9).map(i=>`M${x(i)} 16v120 M20 ${y(i-4)}h260`).join(' ')

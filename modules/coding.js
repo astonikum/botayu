@@ -57,27 +57,71 @@ const bugTopics=[
 ]
 function bugQuestion(kind){
  const cpp=ui.lang==='C++',n=rnd(4,9),k=rnd(2,n),x=rnd(2,7)
+ const squares='Сложите квадраты целых от 1 до n включительно. На входе 1 ≤ n ≤ 100.'
  const rows=cpp?[
   ['Найдите сумму n чисел до 10⁹ при n ≤ 10⁸. Исправьте тип накопителя.', 'int n; cin >> n;\nint s = 0;\nfor(int i=0;i<n;i++){\n  int x; cin >> x;\n  s += x;\n}\ncout << s;',1,'long long s = 0;','Максимальная сумма 10¹⁷. Она помещается в 64-битное знаковое целое.'],
   ['Выведите все суммы соседей. В a находится '+n+' элементов.', 'int n = '+n+';\nfor(int i=0;i<n;i++)\n  cout << a[i]+a[i+1] << " ";',1,'for(int i=0;i<n-1;i++)','На последнем шаге i+1 равно n. Исключите этот шаг.'],
   ['Выведите элемент с порядковым номером '+k+'. Позиции считаются с единицы.', 'int pos = '+k+';\nint index = pos;\ncout << a[index];',1,'int index = pos - 1;','Позиция '+k+' имеет индекс '+(k-1)+'.'],
-  ['Посчитайте сумму квадратов целых от 1 до '+n+'.','int s = 0;\nfor(int i=1;i<='+n+';i++){\n  s += i*s;\n}\ncout << s;',2,'s += i*i;','Вместо квадрата получается произведение на накопитель. При s = 0 сумма навсегда останется нулевой.']
+  [squares,'int s = 0;\nfor(int i=1;i<=n;i++){\n  s += i*s;\n}\ncout << s;',2,'s += i*i;','Вместо квадрата получается произведение на накопитель. При s = 0 сумма навсегда останется нулевой.']
  ]:[
   ['Нужно точно прибавить '+x+' к целому из ввода, которое может превышать 10²⁰.', 's = input()\nn = float(s)\nprint(n + '+x+')',1,'n = int(s)','При таком порядке числа расстояние между соседними значениями float уже больше единицы. Читайте целое сразу через int.'],
   ['Выведите суммы соседних элементов списка a длины '+n+'.','n = len(a)\nfor i in range(n):\n    print(a[i] + a[i+1])',1,'for i in range(n-1):','При i = n − 1 попытка прочитать a[n] даст IndexError.'],
   ['Выведите элемент с порядковым номером '+k+'. Номера начинаются с единицы.','pos = '+k+'\nindex = pos\nprint(a[index])',1,'index = pos - 1','Номер '+k+' соответствует индексу '+(k-1)+'.'],
-  ['Сложите квадраты целых от 1 до '+n+'.','s = 0\nfor i in range(1, '+(n+1)+'):\n    s += i*s\nprint(s)',2,'s += i*i','Нужен квадрат счётчика. Нулевой накопитель в произведении обнулит каждый вклад.']
+  [squares,'s = 0\nfor i in range(1, n+1):\n    s += i*s\nprint(s)',2,'s += i*i','Нужен квадрат счётчика. Нулевой накопитель в произведении обнулит каждый вклад.']
  ]
- if(kind===3&&rnd(0,1))rows[3]=cpp?
+ const arraySum=kind===3&&rnd(0,1)
+ if(arraySum)rows[3]=cpp?
  ['Найдите сумму всех элементов a.','int s = 0;\nfor(int i=0;i<'+n+';i++)\n  s += a[0];\ncout << s;',2,'s += a[i];','При каждом проходе берётся первый элемент. Нужен текущий индекс.']:
  ['Найдите сумму всех элементов a.','s = 0\nfor i in range(len(a)):\n    s += a[0]\nprint(s)',2,'s += a[i]','При каждом проходе берётся первый элемент. Нужен текущий индекс.']
- const [goal,src,line,a,r]=rows[kind]
- const alt=cpp?['int64_t s = 0;','for(int i=0;i+1<n;i++)','int index = -1 + pos;','s = s + i*i;']:['n = int(s,10)','for i in range(len(a)-1):','index = -1 + pos','s += i**2']
- return {p:goal+'<p>Нажмите на ошибочную строку и исправьте её.</p>'+codeBlock(src),line,a,r,fix:true,alt:a.includes('a[i]')?a.replace('+=','= s +'):alt[kind]}
+ let [goal,src,line,a,r]=rows[kind]
+ let tests,prefix=''
+ if(kind===0){
+  tests=cpp?[['3\n1000000000 999999999 999999998','2999999997'],['2\n17 5','22']]:
+   ['100000000000000000003','9007199254740993'].map(v=>[v,String(BigInt(v)+BigInt(x))])
+ }else if(kind===3&&!arraySum){
+  prefix=cpp?'int n; cin >> n;':'n = int(input())'
+  tests=[1,n].map(v=>[String(v),String(v*(v+1)*(2*v+1)/6)])
+ }else{
+  prefix=cpp?`vector<int> a(${n}); for(auto &v:a) cin >> v;`:'a = list(map(int, input().split()))'
+  tests=[range(n,1),range(n).map(i=>7-3*i)].map(xs=>{
+   const expected=kind===1?xs.slice(1).map((v,i)=>xs[i]+v).join(' '):kind===2?xs[k-1]:sum(xs)
+   return [xs.join(' '),String(expected)]
+  })
+ }
+ if(prefix){src=prefix+'\n'+src;line++}
+ return {p:goal+'<p>Нажмите на ошибочную строку и исправьте её.</p>'+codeBlock(src),line,a,r,fix:true,src,tests}
 }
-function fixMatches(q,value){
- const tokens=s=>(s.match(/[a-zA-Z_]\w*|\d+|\+\+|\+=|\*\*|\S/g)||[]).join(' ')
- return q.selected===q.line&&[q.a,q.alt].some(a=>tokens(a)===tokens(value))
+function correctedSource(q,line,value){
+ const lines=q.src.split('\n'),indent=lines[line].match(/^ */)[0]
+ lines[line]=value.trim().split('\n').map(s=>indent+s).join('\n')
+ return lines.join('\n')
+}
+function fixFeedback(q){
+ return `<h2>Проверка не пройдена</h2><pre style="white-space:pre-wrap">${escapeText(q.failure.slice(0,500))}</pre>
+ <b>Эталонное решение</b><pre class="syntax" style="white-space:pre-wrap">${highlight(correctedSource(q,q.line,q.a))}</pre>`
+}
+async function checkFix(q,value){
+ if(q.selected==null||q.running)return
+ const form=main.querySelector('form'),button=form.querySelector('.primary')
+ const body=correctedSource(q,q.selected,value)
+ const source=ui.lang==='C++'?cppTemplate.replace('    \n',()=>body+'\n'):body
+ q.running=true
+ const fields=form.closest('.exercise').querySelectorAll('button:not(.primary),textarea')
+ for(const field of fields)field.disabled=true
+ let result
+ try{
+  result=await runProgram(button,source,q.tests.map(([input])=>input+'\n'))
+ }catch{
+  if(button.isConnected)button.textContent='Повторить запуск'
+ }finally{
+  q.running=false
+  for(const field of fields)field.disabled=false
+ }
+ if(!result||current!==q||!button.isConnected)return
+ const clean=s=>s.trim().replace(/\s+/g,' ')
+ const failed=result.error?-1:q.tests.findIndex(([,expected],i)=>clean(result.output[i])!==clean(expected))
+ q.failure=result.error|| (failed<0?'':`Вход\n${q.tests[failed][0]}\nОжидалось\n${q.tests[failed][1]}\nПолучено\n${result.output[failed].trim()||'Нет вывода'}`)
+ recordResult(!q.failure)
 }
 const pythonTricks=[
  ['a = [1, 2]\nb = a\nb += [3]\nprint(len(a))','3','Оба имени ссылаются на один изменяемый список.'],

@@ -15,6 +15,9 @@ const numbers=(n,lo=1,hi=9)=>range(n).map(()=>rnd(lo,hi))
 const pick=xs=>xs[rnd(0,xs.length-1)]
 const escapeText=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const codeBlock=s=>'<pre><code>'+escapeText(s)+'</code></pre>'
+function drawing(label,body){
+ return `<svg class="figure" viewBox="0 0 300 160" role="img" aria-label="${label}">${body}</svg>`
+}
 function grid(rows,heads=[],sheet=false){
  const cells=(row,tag)=>row.map(c=>'<'+tag+'>'+escapeText(c)+'</'+tag+'>').join('')
  if(sheet){
@@ -144,12 +147,12 @@ const illustrations={
  math:'tri arrow cube target network fraction brackets graph ruler clock graph target wave cube fraction money tri split table',
  it:'network table table brackets code tri wave split table lens book path network fraction check split lines bot target target network clock path code brackets lines graph',
  physics:'arrow bolt wave target ruler wave atom graph bolt split bolt path network lens wave atom atom clock ruler lens bolt arrow graph wave bolt tri',
- olmath:'fraction table brackets target fraction',olphys:'arrow wave ruler',olcode:'code cube brackets lines',robot:'bot lens bolt lines arrow wave'
+ olmath:'fraction table brackets target fraction tri network clock',olphys:'arrow wave ruler bolt lens atom swap graph',olcode:'code cube brackets lines',robot:'bot lens bolt lines arrow wave'
 }
 const cardsFor=subject=>subject==='ru'?[4,5,6,7,8,1,2,3,9,10,11,12,28,...range(15,13)]:range(courseSize(subject),1)
 function article(n){
  if(subject==='arduino')return robotLesson(n)
- const ru=subject==='ru',regionalTopic=regional[subject]
+ const ru=subject==='ru',regionalTopic=regional[subject],generated=regionalTopic&&!regionalTasks[subject][n-1][1]
  const rule=(ru?topics[n]:courses[subject][n-1])[2]
  let [method,trap,example]=guides[subject]?.[n-1]?.split('|')||[]
  if(subject==='coding'){
@@ -159,15 +162,15 @@ function article(n){
   const [,num,p,hint,r]=regionalTasks[subject][n-1]
   method={olmath:'Сформулируйте промежуточное утверждение. Докажите его для произвольных данных. Если ищете максимум, отдельно предъявите пример и докажите, почему превзойти его нельзя.',olphys:'Нарисуйте систему в двух состояниях. Сначала свяжите перемещения геометрически, затем запишите законы физики. Проверьте согласованность формул при нулевой деформации или в начальный момент.',olcode:'Решите маленький пример вручную. Укажите, какие данные алгоритм хранит после каждого шага и почему следующий переход сохраняет это свойство. Оцените время и память.',robot:'Подпишите оси и единицы измерения. Разделите путь или цикл работы на этапы. Для повторяющихся действий сначала посчитайте один цикл. Округляйте только итог.'}[subject]
   trap='Перед выводом проверьте крайний случай и поясните, почему ваш аргумент охватывает все допустимые входные данные.'
-  example=p
+  if(!generated)example=p
  }else if(subject==='excel'){
   method='Проверьте диапазон ячеек и типы значений.';trap='Проверьте границы диапазона и закрепление ссылок.'
  }else if(subject==='physics'){
   method=physicsChecks[n-1]
   trap='Не подставляйте числа до выбора единиц. Проверьте знак результата, размерность и поведение при уменьшении исходной величины.'
  }
- const steps=ru?['Контекст','Правило','Проверка']:regionalTopic?['Условие','Идея','Доказательство']:subject==='physics'?['Дано','Закон','Единицы']:['Данные','Модель','Проверка']
- const selfCheck=regionalTopic?[regionalTasks[subject][n-1].slice(2,5)]:ru&&n>=13&&n<27?extraRussian[n-13].slice(2):[]
+ const steps=ru?['Контекст','Правило','Проверка']:generated?['Дано','Метод','Проверка']:regionalTopic?['Условие','Идея','Доказательство']:subject==='physics'?['Дано','Закон','Единицы']:['Данные','Модель','Проверка']
+ const selfCheck=generated?[]:regionalTopic?[regionalTasks[subject][n-1].slice(2,5)]:ru&&n>=13&&n<27?extraRussian[n-13].slice(2):[]
  const examples=example?`<p>${escapeText(example)}</p>`:range(2).map((_,i)=>{
   const q=courses[subject][n-1][3]()
   return `<h3>Пример ${i+1}</h3>${q.full||(q.fix?q.p.split('<p>')[0]+q.p.slice(q.p.indexOf('<pre>')):q.p)}<details><summary>Ход решения</summary><p>${escapeText(q.r)}</p><b>${escapeText(q.summary||q.a)}</b></details>`

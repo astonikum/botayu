@@ -209,7 +209,7 @@ const {webkit}=require('playwright')
   selectSubject('ru')
  })
  assert.equal(await page.evaluate(()=>JSON.stringify(ui.stats)),oldStats)
- await page.evaluate(()=>{
+ await page.evaluate(async()=>{
   for(const id of Object.keys(subjects)){
    selectSubject(id)
    for(let i=1;i<=courseSize(id);i++){
@@ -218,6 +218,13 @@ const {webkit}=require('playwright')
     home()
     start(i,regional[id]?'explain':'exam')
     if(!current.a||current.n!==i||!current.r)throw Error(id+i)
+    if(current.numeric&&['olmath','olphys'].includes(id)){
+     const control=main.querySelector('.sketch,td')
+     control.click()
+     if(!main.querySelector('.drawing,td.marked'))throw Error('Интерактив '+id+i)
+     answer(current.a)
+     if(solved!==1)throw Error('Числовой ответ '+id+i)
+    }
     if(id==='ru'&&i===22){
      for(const b of main.querySelectorAll('.prompt + .answers button'))b.click()
      if(main.querySelector('form input').value!=='12')throw Error('Порядок ответов')
@@ -254,9 +261,18 @@ const {webkit}=require('playwright')
    ui.lang=lang
    for(let i=1;i<=4;i++){
     start(i,'exam')
-    if(fixMatches(current,current.a))throw Error('Нет выбранной строки')
+    await answer(current.a)
+    if(solved||missed)throw Error('Нет выбранной строки')
     main.querySelectorAll('.line')[current.line].click()
-    answer(current.a)
+    if(i===3&&lang==='Python'){
+     const first=current.tests[0][1]
+     await answer('index = '+(first-1)+' if a[0]==1 else 0')
+     if(!missed||!dialog.innerText.includes('Эталонное решение')||!dialog.innerText.includes(current.tests[1][0]))throw Error('Второй тест')
+     redo()
+     main.querySelectorAll('.line')[current.line+1].click()
+     await answer('print(a[pos-1])')
+     if(correctCount)throw Error('Повторная попытка')
+    }else await answer(i===3?'auto index = pos + ~0;':current.a)
     if(solved!==1)throw Error('Исправление '+i)
     home()
    }

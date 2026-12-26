@@ -1,5 +1,5 @@
 // Only WASM receives student code. The worker exposes an in-memory filesystem and stdio.
-async function executeProgram(engine,{files,source,input,lang}){
+async function executeProgram(engine,{files,source,lang,inputs}){
  const encode=s=>new TextEncoder().encode(s)
  const decoder=new TextDecoder()
  async function readBuffer(name){
@@ -15,14 +15,23 @@ async function executeProgram(engine,{files,source,input,lang}){
   output+=text
  }
  try{
+  async function batch(run){
+   const results=[]
+   for(const value of inputs)results.push(await run(value))
+   return results
+  }
   if(lang==='Python'){
-   const {WASI,OpenFile,File,ConsoleStdout}=engine()
-   const out=new ConsoleStdout(bytes=>write(decoder.decode(bytes,{stream:true})))
-   const wasi=new WASI(['python','-B','-c',source],['PYTHONUTF8=1'],[new OpenFile(new File(encode(input))),out,out])
-   const {instance}=await WebAssembly.instantiate(await readBuffer('python.wasm'),{wasi_snapshot_preview1:wasi.wasiImport})
-   const status=wasi.start(instance)
-   if(status)throw Error('Код завершения '+status)
-   return output+decoder.decode()
+   const module=await WebAssembly.compile(await readBuffer('python.wasm'))
+   return await batch(async value=>{
+    output=''
+    const {WASI,OpenFile,File,ConsoleStdout}=engine()
+    const out=new ConsoleStdout(bytes=>write(decoder.decode(bytes,{stream:true})))
+    const wasi=new WASI(['python','-B','-c',source],['PYTHONUTF8=1'],[new OpenFile(new File(encode(value))),out,out])
+    const instance=await WebAssembly.instantiate(module,{wasi_snapshot_preview1:wasi.wasiImport})
+    const status=wasi.start(instance)
+    if(status)throw Error('Код завершения '+status)
+    return output+decoder.decode()
+   })
   }
   const Compiler=engine()
   const compiler=new Compiler({readBuffer,compileStreaming:async name=>WebAssembly.compile(await readBuffer(name)),hostWrite:write})
@@ -47,83 +56,122 @@ async function executeProgram(engine,{files,source,input,lang}){
    return decoder.decode(Uint8Array.from(output,c=>c.charCodeAt(0)))
   }
   if(lang==='Arduino')return run
-  return await run(input)
+  return await batch(run)
  }catch(error){
   throw Error(output||error.message)
  }
 }
-function runPanel(host,code,tests=[]){
- host.innerHTML=`<label>Ввод<textarea rows="2" maxlength="64000" spellcheck="false" placeholder="Данные для программы"></textarea></label>
- <button class="primary">Запустить</button><pre role="status" hidden></pre>`
- const field=host.querySelector('textarea'),button=host.querySelector('button'),result=host.querySelector('pre')
- field.value=tests[0]?.[0]||''
- for(const [i,sample] of document.querySelectorAll('.workshop .sample').entries()){
-  const use=sample.nextElementSibling||document.createElement('button')
-  use.textContent='Подставить ввод'
-  use.onclick=()=>{field.value=tests[i][0];field.scrollIntoView({block:'center'})}
-  if(!use.isConnected)sample.after(use)
- }
- let worker,timer,observer
- function finish(message){
+async function runProgram(button,source,inputs){
+ const lang=ui.lang,python=lang==='Python',label=button.textContent,click=button.onclick
+ let worker,timer,observer,url
+ button.disabled=true
+ button.textContent='Подготовка…'
+ try{
+  if(typeof needFile==='function')await needFile(python?'pythonRuntime':'cppRuntime')
+  if(!button.isConnected)return
+  const engine=python?pythonEngine:cppEngine
+  const script=`onmessage=({data})=>(${executeProgram})(${engine},data).then(output=>postMessage({output}),error=>postMessage({error:error.message}))`
+  url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}))
+  worker=new Worker(url)
+  return await new Promise((resolve,reject)=>{
+   button.disabled=false
+   button.textContent='Остановить'
+   button.onclick=e=>{e.preventDefault();resolve()}
+   observer=new MutationObserver(()=>{if(!button.isConnected)resolve()})
+   observer.observe(document.body,{childList:true,subtree:true})
+   worker.onmessage=({data})=>resolve(data)
+   worker.onerror=()=>reject(Error('Не удалось запустить программу'))
+   timer=setTimeout(()=>resolve({error:'Превышено время выполнения'}),python?10000:30000)
+   worker.postMessage({lang,files:python?pythonFiles:cppFiles,source,inputs})
+  })
+ }finally{
   clearTimeout(timer)
   observer?.disconnect()
   worker?.terminate()
-  worker=null
-  button.textContent='Запустить'
-  result.onclick=()=>result.hidden=true
-  result.textContent=message
- }
- button.onclick=async()=>{
-  if(worker)return finish('Остановлено')
-  result.hidden=false
-  if(!code.value.trim())return finish('Введите программу')
-  const python=ui.lang==='Python'
-  result.textContent=python?'Выполнение…':'Компиляция и запуск…'
-  if(typeof needFile==='function'){
-   button.disabled=true
-   try{await needFile(python?'pythonRuntime':'cppRuntime')}
-   catch{return finish('Не удалось открыть компилятор')}
-   finally{button.disabled=false}
-   if(!button.isConnected)return
-  }
-  const engine=python?pythonEngine:cppEngine
-  const script=`onmessage=({data})=>(${executeProgram})(${engine},data).then(output=>postMessage({output}),error=>postMessage({error:error.message}))`
-  const url=URL.createObjectURL(new Blob([script],{type:'text/javascript'}))
-  try{
-   worker=new Worker(url)
-   observer=new MutationObserver(()=>{
-    if(!button.isConnected)finish('Остановлено')
-   })
-   observer.observe(document.body,{childList:true,subtree:true})
-   button.textContent='Остановить'
-   const input=field.value
-   worker.onmessage=({data})=>{
-    if(data.error)return finish(data.error)
-    const sample=tests.find(([value])=>value===input)
-    const match=sample&&data.output.trim()===sample[1].trim()
-    finish((match?'Вывод совпал с примером\n':'')+(data.output||'Нет вывода'))
-   }
-   worker.onerror=()=>finish('Не удалось запустить программу')
-   timer=setTimeout(()=>finish('Превышено время выполнения'),python?10000:30000)
-   worker.postMessage({lang:ui.lang,files:python?pythonFiles:cppFiles,source:code.value,input})
-  }catch(error){finish(error.message)}
-  finally{URL.revokeObjectURL(url)}
+  if(url)URL.revokeObjectURL(url)
+  button.textContent=label
+  button.disabled=false
+  button.onclick=click
  }
 }
 
 function sandbox(){
  rememberScreen()
- page('Песочница',`<section class="exercise practice workshop">${programControls(false)}</section>`)
+ page('Песочница',`<section class="exercise practice workshop">${programControls()}</section>`)
  main.querySelector('header button').onclick=androidBack
  mountProgram({},()=>storageKey+':sandbox:'+ui.lang)
 }
-function programControls(discuss){
- return `<div class="wrap languages"><button>Python</button><button>C++</button></div><div id="source"></div><div class="runPanel"></div><div class="actions"><button id="copy">Скопировать код</button>${discuss?'<button class="discuss">Обсудить решение</button>':''}</div>
- <small id="draft"></small>`
+function programControls(problem){
+ const panels=[
+  ['samples','Примеры',problem?.samples],
+  ['sourceCode','Код',`<div class="wrap languages"><button>Python</button><button>C++</button></div><div id="source"></div>
+   <div class="actions"><button id="copy">Скопировать код</button>${problem?'<button class="discuss">Обсудить решение</button>':''}</div><small id="draft"></small>`],
+  ['input','Вход',`${problem?.input||''}<textarea aria-label="Входные данные" rows="5" maxlength="64000" spellcheck="false" placeholder="Данные для программы"></textarea>`],
+  ['output','Вывод',`${problem?.output||''}<pre role="status">Запустите программу</pre>`]
+ ].filter(row=>row[2])
+ return `<style>
+ .programTabs{display:flex;position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:1;background:var(--soft);border-radius:18px;padding:4px}
+ .programTabs button{flex:auto;padding:0 .25rem;font-size:clamp(13px,3.8vw,1rem);background:none;border-radius:14px}
+ .programTabs [aria-selected=true]{background:var(--panel);font-weight:700}
+ .programArea #input textarea{margin:.5rem 0;font-family:monospace}
+ .programArea [hidden]{display:none}
+ .programArea .languages{margin-bottom:12px}
+ .programArea .actions{margin-top:12px}
+ .workshop .programArea pre[role=status]{margin:.5rem 0;max-height:40dvh}
+ @media(prefers-reduced-motion:no-preference){.programTabs button{transition:background-color .15s}}
+ </style><div class="programTabs" role="tablist" aria-label="Программа">${panels.map(([id,label])=>`<button role="tab" id="tab-${id}" aria-controls="${id}">${label}</button>`).join('')}</div>
+ <div class="programArea">${panels.map(([id,,html])=>`<div class="abstract" role="tabpanel" id="${id}" aria-labelledby="tab-${id}">${html}</div>`).join('')}
+ <button class="primary">Запустить</button></div>`
 }
 const cppTemplate='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}'
-function mountProgram(q,draftKey,tests){
+function mountProgram(q,draftKey,tests=[]){
  let code
+ const tabs=[...main.querySelectorAll('.programTabs button')]
+ const field=main.querySelector('#input textarea'),result=main.querySelector('#output pre')
+ const button=main.querySelector('.programArea>.primary')
+ function show(id){
+  for(const tab of tabs){
+   const key=tab.getAttribute('aria-controls'),active=key===id
+   tab.setAttribute('aria-selected',active)
+   tab.tabIndex=active?0:-1
+   main.querySelector('#'+key).hidden=!active
+  }
+  if(id==='sourceCode'&&code)code.onscroll()
+ }
+ tabs.forEach((tab,i)=>{
+  tab.onclick=()=>show(tab.getAttribute('aria-controls'))
+  tab.onkeydown=e=>{
+   if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+   e.preventDefault()
+   const next=tabs[(i+tabs.length+(e.key==='ArrowRight'?1:-1))%tabs.length]
+   next.click();next.focus()
+  }
+ })
+ show('sourceCode')
+ field.value=tests[0]?.[0]||''
+ main.querySelectorAll('.sample').forEach((sample,i)=>{
+  const use=document.createElement('button')
+  use.textContent='Подставить ввод'
+  use.onclick=()=>{field.value=tests[i][0];show('input');field.focus()}
+  sample.after(use)
+ })
+ async function launch(){
+  show('output')
+  if(!code.value.trim()){result.textContent='Введите программу';return}
+  const input=field.value
+  result.textContent=ui.lang==='Python'?'Выполнение…':'Компиляция и запуск…'
+  const options=main.querySelectorAll('.languages button')
+  for(const option of options)option.disabled=true
+  try{
+   const data=await runProgram(button,code.value,[input])
+   if(!data||data.error){result.textContent=data?.error||'Остановлено';return}
+   const [output]=data.output
+   const match=tests.some(([value,expected])=>value===input&&output.trim()===expected.trim())
+   result.textContent=(match?'Вывод совпал с примером\n':'')+(output||'Нет вывода')
+  }catch{result.textContent='Не удалось запустить программу'}
+  finally{for(const option of options)option.disabled=false}
+ }
+ button.onclick=launch
  function selectLanguage(lang){
   ui.lang=lang
   save()
@@ -153,10 +201,10 @@ function mountProgram(q,draftKey,tests){
     dialog.showModal()
    }
   }
-  runPanel(main.querySelector('.runPanel'),code,tests)
+  result.textContent='Запустите программу'
  }
- for(const button of main.querySelectorAll('.languages button'))button.onclick=()=>{
-  if(button.textContent!==ui.lang)selectLanguage(button.textContent)
+ for(const option of main.querySelectorAll('.languages button'))option.onclick=()=>{
+  if(option.textContent!==ui.lang)selectLanguage(option.textContent)
  }
  selectLanguage(ui.lang)
  main.querySelector('#copy').onclick=async e=>{

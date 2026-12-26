@@ -49,14 +49,14 @@ function home(){
  const count=courseSize(subject)
  main.innerHTML=`<header><div>${button('Настройки','settings()')}${button('Теория','theory()')}</div><strong>Ботаю</strong><div>${button('Загрузки','updates()')}${button('Аккаунт','account()')}</div></header>
  <button class="selector" onclick="subjectsMenu()" aria-label="Предмет"><small>${groupName}</small><b>${subjects[subject]} ${icon('down')}</b></button>
- <button class="hero" onclick="choose(0)"><small>${subject==='olcode'?'Алгоритмы и код':regionalMode?'ВсОШ РЭ':training?(coding?ui.lang:subjects[subject]):'ЕГЭ 1–'+count}</small><b>Смешанная<br>тренировка</b><span>Начать ${icon('arrow')}</span><img src="art.svg" alt=""></button>
+ <button class="hero" onclick="choose(0)"><small>${subject==='olcode'?'Алгоритмы и код':regionalMode?'Олимпиады':training?(coding?ui.lang:subjects[subject]):'ЕГЭ 1–'+count}</small><b>Смешанная<br>тренировка</b><span>Начать ${icon('arrow')}</span><img src="art.svg" alt=""></button>
  ${arcadeButtons()}
  ${coding||subject==='olcode'?'<button class="row" onclick="sandbox()">'+icon('code')+' Песочница '+icon('arrow')+'</button>':''}
  ${fipi[subject]?`<button class="row" onclick="start(0,'fipi',shuffle(range(fipi[subject].length)))">Задачи ФИПИ 2026 <small>${fipi[subject].length}</small>${icon('arrow')}</button>`:''}
  ${subject==='arduino'?arduinoMenu():''}
  ${coding?'<button class="row" onclick="start(0,\'debug\')">'+icon('lens')+' Найти ошибку'+icon('arrow')+'</button><button class="row" onclick="start(0,\'trace\')">'+icon('code')+' Что выведет код?'+icon('arrow')+'</button>'+libraryButton():''}
  ${regionalMode||training?'':`<button class="row" onclick="start(0,'variant')">Вариант из ${count} заданий ${icon('arrow')}</button>`}
- ${subject==='olcode'?olympiadLibrary():subject==='robot'?robotGrid():`<h2>По темам</h2><section class="grid">${cards.map((n,i)=>`<button class="card c${i%6}" onclick="choose(${n})"><span><i>${topicIcon(subject,n)}</i><small>${regionalMode?'РО':training?'№':'ЕГЭ'} ${n===28?'9–12':n}</small></span><b>${titleOf(n)}</b></button>`).join('')}</section>`}
+ ${subject==='olcode'?olympiadLibrary():subject==='robot'?robotGrid():`<h2>По темам</h2><section class="grid">${cards.map((n,i)=>`<button class="card c${i%6}" onclick="choose(${n})"><span><i>${topicIcon(subject,n)}</i><small>${regionalMode&&regionalTasks[subject][n-1][1]?'РО':regionalMode?'№':training?'№':'ЕГЭ'} ${n===28?'9–12':n}</small></span><b>${titleOf(n)}</b></button>`).join('')}</section>`}
  ${subject==='ru'?`<button class="row" onclick="catalog()">Банк ФИПИ <small>${bank.length}</small> ${icon('arrow')}</button>`:''}
  ${subject==='it'?['coding','excel'].map(k=>`<button class="row" onclick="openModule('${k}')">${subjects[k]} <small>${hasPack(k)?'Открыть':'↓ Скачать'}</small></button>`).join(''):''}`
  scrollTo(0,0)
@@ -223,6 +223,7 @@ function answer(value){
   if(subject==='it'&&[35,39].includes(q.n)||subject==='coding'&&[13,17].includes(q.n))return clean.replace(/ *(%|==|\+=|\*|;) */g,'$1')
   return clean.toLowerCase()
  }
+ if(q.fix)return checkFix(q,value)
  if(q.numeric)return recordResult(equalNumber(value,q.a))
  if(q.fragment)return recordResult(q.accept(value))
  const lettersOK=subject!=='ru'||!q.id||q.n<9||q.n>12||checkLetters(q)
@@ -231,7 +232,7 @@ function answer(value){
  const ok=lettersOK&&accepted.some(a=>valueKey(a)===valueKey(value))
  if(!lettersOK)q.label='Проверьте выделенные пропуски'
  else if(q.id&&q.n>=9&&q.n<=12)delete q.label
- recordResult(q.fix?fixMatches(q,value):q.gap?checkGap(value,q):subject==='math'||subject==='physics'?equalNumber(value,q.a):ok)
+ recordResult(q.gap?checkGap(value,q):subject==='math'||subject==='physics'?equalNumber(value,q.a):ok)
 }
 function recordResult(ok,fromChat=false){
  const q=current
@@ -255,7 +256,8 @@ function recordResult(ok,fromChat=false){
  missed=true
  updateScore()
  if(fromChat)return
- dialog.innerHTML=`<h2>${escapeText(q.label||q.a.replaceAll('|',' или '))}</h2><p>${escapeText(q.r)+(q.id&&q.n>=7&&q.n<=12?'\n\n'+topics[q.n][2]:'')}</p><button class="primary" onclick="redo()">Попробовать снова</button>`
+ const feedback=q.fix?fixFeedback(q):`<h2>${escapeText(q.label||q.a.replaceAll('|',' или '))}</h2>`
+ dialog.innerHTML=`${feedback}<p>${escapeText(q.r)+(q.id&&q.n>=7&&q.n<=12?'\n\n'+topics[q.n][2]:'')}</p><button class="primary" onclick="redo()">Попробовать снова</button>`
  dialog.showModal();dialog.scrollTop=0
 }
 function redo(){
